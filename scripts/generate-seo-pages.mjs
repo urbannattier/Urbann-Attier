@@ -157,7 +157,6 @@ function productHtml(product) {
     <script src="/main.js"></script>
     <script src="/cart-store.js"></script>
     <script src="/paket-detail.js"></script>
-    <a class="floating-chat-link" href="https://wa.me/6282318500057?text=Halo%20Urbann%20Attier%2C%20saya%20ingin%20bertanya." target="_blank" rel="noopener noreferrer" aria-label="Chat Urbann Attier melalui WhatsApp"><span class="floating-chat-icon" aria-hidden="true">✆</span><span>Chat WhatsApp</span></a>
   </body>
 </html>
 `;

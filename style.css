@@ -3494,3 +3494,348 @@ button:focus-visible {
     animation: none !important;
   }
 }
+
+/* STATUS PEMBAYARAN DAN INVOICE */
+#dokuPaymentResult[hidden],
+#dokuPaymentStage[hidden],
+#paymentInvoice[hidden] {
+  display: none !important;
+}
+
+.payment-status-stage {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 22px;
+  padding: 22px;
+  border: 1px solid var(--cream-dark);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(130deg, #fffdfa, var(--cream));
+}
+
+.payment-receipt-mark {
+  position: relative;
+  display: grid;
+  width: 72px;
+  height: 82px;
+  flex: 0 0 72px;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  border: 1px solid var(--gold-medium);
+  border-radius: 10px;
+  background: var(--white);
+  box-shadow: 0 8px 20px rgb(87 61 28 / 9%);
+}
+
+.payment-receipt-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid var(--gold-medium);
+  border-radius: 50%;
+  color: var(--gold-dark);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.payment-receipt-line {
+  width: 42px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--cream-dark);
+}
+
+.payment-receipt-line-short {
+  width: 28px;
+  margin-left: -14px;
+}
+
+.payment-status-stage h2,
+.payment-invoice-header h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 30px);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.payment-status-stage p:not(.section-label) {
+  margin-top: 6px;
+  color: var(--gray);
+  font-size: 14px;
+}
+
+.payment-status-eyebrow {
+  margin-bottom: 5px;
+  font-size: 10px;
+  letter-spacing: .16em;
+}
+
+.payment-status-stage[data-status="success"] .payment-receipt-icon,
+.payment-invoice-badge[data-status="paid"] {
+  border-color: #8cab73;
+  color: #315a2d;
+  background: #f0f7ea;
+}
+
+.payment-status-stage[data-status="failure"] .payment-receipt-icon,
+.payment-status-stage[data-status="error"] .payment-receipt-icon,
+.payment-invoice-badge[data-status="rejected"],
+.payment-invoice-badge[data-status="expired"] {
+  border-color: #d6a1a1;
+  color: #8d2635;
+  background: #fff1ef;
+}
+
+.payment-status-stage[data-status="pending"] .payment-receipt-icon,
+.payment-status-stage[data-status="checking"] .payment-receipt-icon,
+.payment-invoice-badge[data-status="waiting_confirmation"],
+.payment-invoice-badge[data-status="unpaid"] {
+  color: var(--gold-dark);
+  background: #fffaf0;
+}
+
+.payment-status-stage[data-status="refunded"] .payment-receipt-icon,
+.payment-invoice-badge[data-status="refunded"] {
+  border-color: #9c9ab5;
+  color: #57516f;
+  background: #f3f1fa;
+}
+
+.payment-status-stage[data-status="review"] .payment-receipt-icon,
+.payment-invoice-badge[data-status="review"],
+.payment-invoice-badge[data-status="refund_required"] {
+  border-color: var(--gold-medium);
+  color: #76561f;
+  background: #fff6df;
+}
+
+.payment-status-stage.is-animating .payment-receipt-mark {
+  animation: payment-receipt-rise .55s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.payment-status-stage.is-animating .payment-receipt-icon {
+  animation: payment-status-stamp .42s .28s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.payment-status-stage[data-status="checking"] .payment-receipt-icon,
+.payment-status-stage[data-status="pending"] .payment-receipt-icon {
+  animation: payment-status-pulse 1.1s ease-in-out infinite;
+}
+
+.payment-invoice {
+  margin-top: 18px;
+  padding: clamp(18px, 4vw, 30px);
+  border: 1px solid var(--cream-dark);
+  border-radius: var(--radius-lg);
+  background: #fffdfa;
+}
+
+.payment-invoice.is-revealing {
+  animation: payment-invoice-reveal .5s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.payment-invoice-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--cream-dark);
+}
+
+.payment-invoice-header .section-label {
+  margin-bottom: 5px;
+  font-size: 10px;
+  letter-spacing: .16em;
+}
+
+.payment-invoice-number {
+  margin-top: 8px;
+  font-weight: 700;
+}
+
+.payment-invoice-date {
+  color: var(--gray);
+  font-size: 13px;
+}
+
+.payment-invoice-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border: 1px solid var(--cream-dark);
+  border-radius: 999px;
+  color: var(--gold-dark);
+  background: #fffaf0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.payment-invoice-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--cream-dark);
+}
+
+.payment-invoice-info h3,
+.payment-invoice-items-section h3 {
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.payment-invoice-info p {
+  display: grid;
+  gap: 3px;
+  color: var(--gray);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.payment-invoice-items-section {
+  padding: 20px 0 6px;
+}
+
+.payment-invoice-items {
+  display: grid;
+}
+
+.payment-invoice-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--cream-dark);
+  font-size: 13px;
+}
+
+.payment-invoice-item > div {
+  display: grid;
+  gap: 2px;
+}
+
+.payment-invoice-item > div span,
+.payment-invoice-empty {
+  color: var(--gray);
+  font-size: 12px;
+}
+
+.payment-invoice-totals {
+  display: grid;
+  gap: 8px;
+  max-width: 440px;
+  margin: 18px 0 0 auto;
+}
+
+.payment-invoice-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  color: var(--gray);
+  font-size: 13px;
+}
+
+.payment-invoice-total dd {
+  color: var(--black);
+  font-weight: 600;
+}
+
+.payment-invoice-total.is-emphasis {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--cream-dark);
+  color: var(--black);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.payment-invoice-total.is-emphasis dd {
+  color: var(--burgundy);
+}
+
+.payment-invoice-note {
+  margin: 18px 0;
+  padding: 12px 14px;
+  border-left: 3px solid var(--gold-medium);
+  color: var(--gray);
+  background: var(--cream);
+  font-size: 13px;
+}
+
+@keyframes payment-receipt-rise {
+  from { opacity: 0; transform: translateY(10px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes payment-status-stamp {
+  from { opacity: 0; transform: scale(.55) rotate(-12deg); }
+  to { opacity: 1; transform: scale(1) rotate(0); }
+}
+
+@keyframes payment-status-pulse {
+  50% { box-shadow: 0 0 0 5px rgb(209 168 93 / 18%); }
+}
+
+@keyframes payment-invoice-reveal {
+  from { opacity: 0; transform: translateY(12px); clip-path: inset(0 0 12%); }
+  to { opacity: 1; transform: translateY(0); clip-path: inset(0); }
+}
+
+@media (max-width: 600px) {
+  .payment-status-stage {
+    align-items: flex-start;
+    gap: 13px;
+    padding: 17px;
+  }
+
+  .payment-receipt-mark {
+    width: 60px;
+    height: 72px;
+    flex-basis: 60px;
+  }
+
+  .payment-invoice-header {
+    flex-direction: column-reverse;
+    gap: 12px;
+  }
+
+  .payment-invoice-columns {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .payment-invoice-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 12px;
+  }
+
+  .payment-invoice-item > div {
+    grid-column: 1 / -1;
+  }
+
+  .payment-invoice-item > strong:last-child {
+    justify-self: end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .payment-status-stage.is-animating .payment-receipt-mark,
+  .payment-status-stage.is-animating .payment-receipt-icon,
+  .payment-status-stage[data-status="checking"] .payment-receipt-icon,
+  .payment-status-stage[data-status="pending"] .payment-receipt-icon,
+  .payment-invoice.is-revealing {
+    animation: none !important;
+  }
+}
+.checkout-form .checkout-whatsapp-consent{grid-column:1/-1;display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border:1px solid var(--cream-dark);border-radius:10px;background:#fffaf1;color:var(--black);font-size:13px;line-height:1.55}
+.checkout-form .checkout-whatsapp-consent>input{width:18px;height:18px;min-height:18px;flex:0 0 18px;margin:2px 0 0;padding:0;accent-color:#7a001f}
+.checkout-whatsapp-consent>span{display:block;font-weight:500}
+.checkout-whatsapp-consent small{display:block;margin-top:5px;color:var(--muted,#716b61);font-size:12px;font-weight:400;line-height:1.5}
+.order-delivery-tracking{display:grid;gap:.45rem;margin:.6rem 0 1rem;padding:1rem;border:1px solid #e5dccb;border-radius:12px;background:#f9f6f0}.order-delivery-tracking>strong{font-family:Georgia,serif;font-size:1.1rem}.order-delivery-tracking>span{font-size:.9rem;color:#655d51}.order-delivery-tracking .is-error{color:#9d2828}.table-substatus{display:block;margin-top:.3rem;color:#76664d}

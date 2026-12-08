@@ -24,3 +24,9 @@ verify_jwt = false
 
 [functions.ga4-purchase]
 verify_jwt = false
+
+[functions.process-order-automations]
+verify_jwt = false
+
+[functions.customer-order-invoice]
+verify_jwt = false

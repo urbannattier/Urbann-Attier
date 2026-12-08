@@ -7,7 +7,7 @@
     <title>Checkout | Urbann Attier</title>
     <meta name="description" content="Periksa pesanan dan siapkan informasi pengiriman untuk belanja di Urbann Attier." />
     <link rel="icon" type="image/x-icon" href="assets/Urban Attier.jpg" />
-    <link rel="stylesheet" href="style.css?v=20261205-footer-admin" />
+    <link rel="stylesheet" href="style.css?v=20261208-whatsapp-consent-layout" />
     <script src="analytics.js?v=20261202-ga4-context"></script>
   </head>
   <body class="halaman-checkout">
@@ -21,11 +21,54 @@
         </ol>
       </header>
 
-      <section class="checkout-card" id="dokuPaymentResult" aria-labelledby="dokuPaymentTitle" aria-live="polite" hidden>
-        <div class="checkout-card-heading"><span class="checkout-number" aria-hidden="true">✓</span><div><h2 id="dokuPaymentTitle">Memeriksa pembayaran</h2><p id="dokuPaymentMessage">Kami sedang meminta status terbaru dari server.</p></div></div>
-        <p id="dokuPaymentDetail"></p>
-        <button class="btn btn-secondary" id="retryDokuPaymentStatus" type="button" hidden>Periksa status lagi</button>
-        <a class="btn btn-primary" href="index.html#produk">Kembali ke toko</a>
+      <section class="checkout-card" id="dokuPaymentResult" aria-label="Status pembayaran dan invoice" aria-live="polite" hidden>
+        <div class="payment-status-stage" id="dokuPaymentStage" data-status="checking">
+          <div class="payment-receipt-mark" aria-hidden="true">
+            <span class="payment-receipt-icon" id="dokuPaymentIcon">…</span>
+            <span class="payment-receipt-line"></span>
+            <span class="payment-receipt-line payment-receipt-line-short"></span>
+          </div>
+          <div>
+            <p class="section-label payment-status-eyebrow" id="dokuPaymentEyebrow">PEMBAYARAN</p>
+            <h2 id="dokuPaymentTitle">Memeriksa pembayaran</h2>
+            <p id="dokuPaymentMessage">Kami sedang meminta status terbaru dari server.</p>
+          </div>
+        </div>
+        <section class="payment-invoice" id="paymentInvoice" aria-labelledby="paymentInvoiceTitle" hidden>
+          <header class="payment-invoice-header">
+            <div>
+              <p class="section-label">BUKTI PESANAN</p>
+              <h2 id="paymentInvoiceTitle">Invoice Pesanan</h2>
+              <p class="payment-invoice-number" id="invoiceOrderNumber"></p>
+              <p class="payment-invoice-date" id="invoiceOrderDate"></p>
+            </div>
+            <span class="payment-invoice-badge" id="invoiceStatusBadge" data-status="pending"></span>
+          </header>
+
+          <div class="payment-invoice-columns">
+            <section class="payment-invoice-info" aria-labelledby="invoiceRecipientTitle">
+              <h3 id="invoiceRecipientTitle">Informasi penerima</h3>
+              <p id="invoiceRecipient"></p>
+            </section>
+            <section class="payment-invoice-info" aria-labelledby="invoiceShippingTitle">
+              <h3 id="invoiceShippingTitle">Pengiriman</h3>
+              <p id="invoiceShipping"></p>
+            </section>
+            <section class="payment-invoice-info" aria-labelledby="invoicePaymentMethodTitle">
+              <h3 id="invoicePaymentMethodTitle">Metode pembayaran</h3>
+              <p id="invoicePaymentMethod"></p>
+            </section>
+          </div>
+
+          <section class="payment-invoice-items-section" aria-labelledby="invoiceItemsTitle">
+            <h3 id="invoiceItemsTitle">Rincian pesanan</h3>
+            <div class="payment-invoice-items" id="invoiceItems"></div>
+          </section>
+
+          <dl class="payment-invoice-totals" id="invoiceTotals"></dl>
+          <p class="payment-invoice-note" id="invoicePaymentNote"></p>
+          <a class="btn btn-primary" href="index.html#produk">Kembali ke toko</a>
+        </section>
       </section>
 
       <div id="checkoutEmpty" class="checkout-empty" hidden>
@@ -47,6 +90,7 @@
             <form id="recipientForm" class="checkout-form">
               <label>Nama lengkap<input name="name" type="text" autocomplete="name" placeholder="Nama penerima" required /></label>
               <label>Nomor WhatsApp<input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="08xxxxxxxxxx" required /></label>
+              <label class="checkout-full checkout-whatsapp-consent"><input name="whatsappNotificationsOptIn" type="checkbox" /><span>Saya setuju menerima pembaruan transaksi dan pengiriman pesanan ini melalui WhatsApp dari Urbann Attier.<small>Admin Urbann Attier mengirim pembaruan secara manual. Persetujuan ini bukan untuk pesan promosi.</small></span></label>
               <label class="checkout-full">Alamat lengkap<textarea name="address" autocomplete="street-address" rows="3" placeholder="Nama jalan, nomor rumah, RT/RW, patokan" required></textarea></label>
               <label class="checkout-full">Cari kelurahan, kecamatan, atau kode pos
                 <div class="checkout-location-search">
@@ -104,7 +148,7 @@
     <script src="supabase-config.js"></script>
     <script src="main.js"></script>
     <script src="cart-store.js"></script>
-    <script src="checkout.js?v=20261204-doku-status"></script>
+    <script src="checkout.js?v=20261208-parallel-checkout-analytics"></script>
   <footer class="contact-footer">
   <p>Butuh bantuan?</p>
   <a href="https://wa.me/6282318500057" target="_blank" rel="noopener noreferrer">WhatsApp Admin · 62823 1850 0057</a>

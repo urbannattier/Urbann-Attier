@@ -73,7 +73,7 @@ Deno.serve(async (request) => {
     const channel = body.channel as Record<string, unknown> | undefined;
     const service = body.service as Record<string, unknown> | undefined;
     const orderNumber = String(order?.invoice_number ?? "");
-    const transactionStatus = String(transaction?.status ?? "").toUpperCase();
+    const transactionStatus = String(transaction?.status ?? "").trim().toUpperCase();
     const amount = Number(order?.amount);
     const transactionId = String(transaction?.original_request_id ?? requestId);
     if (!orderNumber || !transactionStatus || !Number.isFinite(amount) || amount < 0) {
@@ -89,6 +89,7 @@ Deno.serve(async (request) => {
       p_payment_method: String(channel?.id ?? service?.id ?? ""),
     });
     if (error) throw error;
+
     return jsonResponse({ status: "ok", result: data });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Notification processing failed.";

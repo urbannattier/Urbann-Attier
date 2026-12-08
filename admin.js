@@ -799,18 +799,19 @@ function scheduleOrderRefresh(payload = {}) {
 }
 
 async function loadOverview() {
-  const [products, orders, pending, recent] = await Promise.all([
+  const [products, orders, pending, refunds, recent] = await Promise.all([
     supabaseClient.from("products").select("id", { count: "exact", head: true }),
     supabaseClient.from("orders").select("id", { count: "exact", head: true }),
     supabaseClient.from("orders").select("id", { count: "exact", head: true }).or("status.eq.needs_confirmation,and(payment_status.eq.waiting_confirmation,payment_method.neq.midtrans_snap,payment_method.neq.doku_checkout)").neq("status", "cancelled"),
+    supabaseClient.from("orders").select("id", { count: "exact", head: true }).eq("payment_status", "refund_required"),
     supabaseClient.from("orders").select("id, order_number, customer_name, total_amount, status, payment_status, payment_method, created_at").order("created_at", { ascending: false }).limit(6),
   ]);
-  const failed = [products, orders, pending, recent].find((result) => result.error);
+  const failed = [products, orders, pending, refunds, recent].find((result) => result.error);
   if (failed) throw failed.error;
 
   $("#productCount").textContent = products.count ?? 0;
   $("#orderCount").textContent = orders.count ?? 0;
-  $("#pendingCount").textContent = pending.count ?? 0;
+  $("#pendingCount").textContent = (pending.count ?? 0) + (refunds.count ?? 0);
   $("#recentOrdersBody").innerHTML = recent.data.map((order) => `<tr>
     <td>${escapeHtml(order.order_number)}</td><td>${escapeHtml(order.customer_name)}</td>
     <td>${formatRupiah(order.total_amount)}</td><td><span class="status-pill ${orderStatusClass(order.status)}">${escapeHtml(orderStatusLabel(order.status))}</span><small class="table-substatus">${escapeHtml(paymentStatusLabel(order.payment_status, order.payment_method))}</small></td><td>${formatDate(order.created_at)}</td>
@@ -956,11 +957,11 @@ async function downloadUtmQr() {
 
 const ORDER_STATUS_LABELS = {
   needs_confirmation: "Perlu konfirmasi", awaiting_payment: "Menunggu pembayaran", paid: "Pembayaran lunas",
-  processing: "Diproses", shipped: "Dikirim", completed: "Selesai", cancelled: "Dibatalkan",
+  processing: "Diproses", shipped: "Dikirim", completed: "Diterima pelanggan", cancelled: "Dibatalkan",
 };
 const PAYMENT_STATUS_LABELS = {
   unpaid: "Belum dibayar", waiting_confirmation: "Transfer perlu dicek", paid: "Lunas",
-  rejected: "Transfer ditolak", refunded: "Dana dikembalikan",
+  rejected: "Transfer ditolak", refund_required: "Refund perlu ditangani", refunded: "Dana dikembalikan",
 };
 
 function orderStatusLabel(status) { return ORDER_STATUS_LABELS[status] || status || "—"; }
@@ -971,6 +972,7 @@ function paymentStatusLabel(status, paymentMethod = null) {
       waiting_confirmation: "Menunggu pembayaran DOKU",
       paid: "Lunas",
       rejected: "Kedaluwarsa",
+      refund_required: "Refund perlu ditangani · stok habis",
       refunded: "Dana dikembalikan",
     };
     return dokuLabels[status] || PAYMENT_STATUS_LABELS[status] || status || "—";
@@ -996,7 +998,7 @@ function orderStatusClass(status) {
 async function loadOrders() {
   setStatus("#ordersStatus", "Memuat pesanan…");
   const { data, error } = await supabaseClient.from("orders")
-    .select("id, order_number, customer_id, customer_name, customer_phone, customer_email, address_line, province, city, district, postal_code, customer_note, status, payment_status, payment_method, shipping_status, delivered_at, return_requested_at, shipping_provider, shipping_service, tracking_number, subtotal_amount, discount_base_amount, discount_amount, discount_percent, discount_order_number, discount_tokens_remaining, packaging_fee, shipping_fee, total_amount, confirmed_at, confirmed_by_email, paid_at, paid_confirmed_by_email, created_at, updated_at, confirmed_by, paid_confirmed_by")
+    .select("id, order_number, customer_id, customer_name, customer_phone, customer_email, customer_invoice_token, address_line, province, city, district, postal_code, customer_note, status, payment_status, payment_method, shipping_status, delivered_at, return_requested_at, shipping_provider, shipping_service, tracking_number, tracking_last_status, tracking_last_event, tracking_checked_at, tracking_error, tracking_delivered_at, tracking_pod_receiver, tracking_pod_at, customer_received_at, whatsapp_notifications_opt_in, subtotal_amount, discount_base_amount, discount_amount, discount_percent, discount_order_number, discount_tokens_remaining, packaging_fee, shipping_fee, total_amount, confirmed_at, confirmed_by_email, paid_at, paid_confirmed_by_email, created_at, updated_at, confirmed_by, paid_confirmed_by")
     .order("created_at", { ascending: false }).limit(100);
   if (error) {
     setStatus("#ordersStatus", `Pesanan gagal dimuat: ${error.message}`, true);
@@ -1024,7 +1026,8 @@ function renderOrders() {
   const orders = state.orders.filter((order) => {
     const matchesQuery = `${order.order_number} ${order.customer_name} ${order.customer_phone}`.toLocaleLowerCase("id-ID").includes(query);
     const matchesFilter = state.ordersFilter === "all"
-      || (state.ordersFilter === "pending" && order.status !== "cancelled" && (order.status === "needs_confirmation" || (order.payment_status === "waiting_confirmation" && !["midtrans_snap", "doku_checkout"].includes(order.payment_method))))
+      || (state.ordersFilter === "pending" && (order.payment_status === "refund_required" || (order.status !== "cancelled" && (order.status === "needs_confirmation" || (order.payment_status === "waiting_confirmation" && !["midtrans_snap", "doku_checkout"].includes(order.payment_method))))))
+      || (state.ordersFilter === "refund_required" && order.payment_status === "refund_required")
       || order.status === state.ordersFilter;
     return matchesQuery && matchesFilter;
   });
@@ -1032,8 +1035,8 @@ function renderOrders() {
     <td><strong>${escapeHtml(order.order_number)}</strong><small>${formatDate(order.created_at)}</small></td>
     <td><strong>${escapeHtml(order.customer_name)}</strong><small>${escapeHtml(order.customer_phone)}</small></td>
     <td><strong>${formatRupiah(order.total_amount)}</strong><small>${escapeHtml(paymentStatusLabel(order.payment_status, order.payment_method))}</small></td>
-    <td><span class="status-pill ${order.payment_status === "paid" ? "is-on" : order.payment_status === "rejected" || order.payment_status === "refunded" ? "is-off" : "is-pending"}">${escapeHtml(paymentStatusLabel(order.payment_status, order.payment_method))}</span></td>
-    <td><span class="status-pill ${orderStatusClass(order.status)}">${escapeHtml(orderStatusLabel(order.status))}</span></td>
+    <td><span class="status-pill ${order.payment_status === "paid" ? "is-on" : order.payment_status === "rejected" || order.payment_status === "refunded" ? "is-off" : "is-pending"} ${order.payment_status === "refund_required" ? "is-refund-required" : ""}">${escapeHtml(paymentStatusLabel(order.payment_status, order.payment_method))}</span></td>
+    <td><span class="status-pill ${orderStatusClass(order.status)}">${escapeHtml(orderStatusLabel(order.status))}</span><small>${escapeHtml(shippingDashboardLabel(order))}</small></td>
     <td><button class="button button-small" type="button" data-open-order="${escapeHtml(order.id)}">Lihat / kelola</button></td>
   </tr>`).join("");
   $("#ordersPageEmpty").hidden = orders.length > 0;
@@ -1057,14 +1060,48 @@ async function openOrderEditor(orderId) {
   $("#orderModalTitle").textContent = `Pesanan ${order.order_number}`;
   $("#orderCustomerSummary").innerHTML = `<div><strong>${escapeHtml(order.customer_name)}</strong><span>${escapeHtml(order.customer_phone)}${order.customer_email ? ` · ${escapeHtml(order.customer_email)}` : ""}</span></div>
     <p>${escapeHtml(order.address_line)}, ${escapeHtml(order.district)}, ${escapeHtml(order.city)}, ${escapeHtml(order.province)} ${escapeHtml(order.postal_code)}</p>
-    ${order.customer_note ? `<p>Catatan: ${escapeHtml(order.customer_note)}</p>` : ""}<small>Status pengiriman: ${escapeHtml(order.shipping_status || "—")}${order.delivered_at ? ` · Diterima ${formatDate(order.delivered_at)}` : ""}${order.return_requested_at ? ` · Retur diajukan ${formatDate(order.return_requested_at)}` : ""}</small><small>Dibuat ${formatDate(order.created_at)} · Konfirmasi admin: ${order.confirmed_at ? `${formatDate(order.confirmed_at)} oleh ${escapeHtml(order.confirmed_by_email || "admin")}` : "Belum"} · Pembayaran: ${order.paid_at ? `${formatDate(order.paid_at)} diverifikasi oleh ${escapeHtml(order.paid_confirmed_by_email || "admin")}` : "Belum lunas"}</small>`;
+    ${order.customer_note ? `<p>Catatan: ${escapeHtml(order.customer_note)}</p>` : ""}<small>Dibuat ${formatDate(order.created_at)} · Konfirmasi admin: ${order.confirmed_at ? `${formatDate(order.confirmed_at)} oleh ${escapeHtml(order.confirmed_by_email || "admin")}` : "Belum"} · Pembayaran: ${order.paid_at ? `${formatDate(order.paid_at)} diverifikasi oleh ${escapeHtml(order.paid_confirmed_by_email || "admin")}` : "Belum lunas"}</small>`;
+  const deliveryDetails = [
+    `<strong>Status penerimaan</strong>`,
+    `<span>${escapeHtml(shippingDashboardLabel(order))}</span>`,
+    order.tracking_last_event ? `<span>Update kurir: ${escapeHtml(order.tracking_last_event)}</span>` : "",
+    order.tracking_pod_receiver ? `<span>Penerima menurut kurir: ${escapeHtml(order.tracking_pod_receiver)}</span>` : "",
+    order.tracking_delivered_at ? `<span>Kurir melaporkan terkirim: ${formatDate(order.tracking_delivered_at)}</span>` : "",
+    order.customer_received_at ? `<span>Dikonfirmasi pelanggan: ${formatDate(order.customer_received_at)}</span>` : "",
+    order.tracking_checked_at ? `<span>Pengecekan resi terakhir: ${formatDate(order.tracking_checked_at)}</span>` : "",
+    order.tracking_error ? `<span class="is-error">Pelacakan: ${escapeHtml(order.tracking_error)}</span>` : "",
+    `<span>Persetujuan WhatsApp: ${order.whatsapp_notifications_opt_in ? "disetujui; admin dapat mengirim manual" : "belum disetujui; jangan kirim pesan pembaruan"}</span>`,
+  ].filter(Boolean).join("");
+  $("#orderDeliveryTrackingSummary").innerHTML = deliveryDetails;
+  const manualWhatsAppAllowed = order.whatsapp_notifications_opt_in === true && Boolean(order.customer_invoice_token);
+  $("#manualWhatsAppPanel").hidden = !manualWhatsAppAllowed;
+  if (manualWhatsAppAllowed) {
+    const invoiceUrl = `https://urbannattier.com/invoice.html?token=${encodeURIComponent(order.customer_invoice_token)}`;
+    const needsReason = ["rejected", "waiting_confirmation"].includes(order.payment_status);
+    const reasonPrompt = needsReason ? "\nAlasan/keterangan: [admin, isi alasan pembayaran gagal atau masih tertunda]" : "";
+    const message = [
+      `Halo ${order.customer_name}, berikut pembaruan pesanan ${order.order_number}.`,
+      `Status pembayaran: ${paymentStatusLabel(order.payment_status, order.payment_method)}.`,
+      `Tahap pesanan: ${orderStatusLabel(order.status)}.`,
+      order.shipping_provider || order.shipping_service ? `Pengiriman: ${[order.shipping_provider, order.shipping_service].filter(Boolean).join(" · ")}.` : "",
+      order.tracking_number ? `Nomor resi: ${order.tracking_number}.` : "",
+      reasonPrompt,
+      `Invoice lengkap: ${invoiceUrl}`,
+      "Terima kasih, Urbann Attier.",
+    ].filter(Boolean).join("\n");
+    $("#manualWhatsAppMessage").value = message;
+    updateManualWhatsAppLink(order.customer_phone);
+  }
   $("#orderItemsBody").innerHTML = order.items.length ? order.items.map((item) => `<tr>
     <td><strong>${escapeHtml(item.product_name)}</strong><small>${escapeHtml(item.color_name)} · ${escapeHtml(item.size_name)} · ${escapeHtml(item.pricing_tier)}</small></td>
     <td>${Number(item.quantity)} pcs</td><td>${formatRupiah(item.unit_price)}</td><td>${formatRupiah(item.line_total)}</td>
   </tr>`).join("") : '<tr><td colspan="4">Rincian produk tidak tersedia.</td></tr>';
   $("#orderMoneySummary").innerHTML = `<span>Produk ${formatRupiah(order.subtotal_amount)}${Number(order.discount_amount) > 0 ? ` − diskon member ${formatRupiah(order.discount_amount)}` : ""} + pengemasan ${formatRupiah(order.packaging_fee)} + ongkir ${order.shipping_fee == null ? "belum diisi" : formatRupiah(order.shipping_fee)}</span><strong>Total ${formatRupiah(order.total_amount)}</strong>`;
   $("#orderStatusSelect").value = order.status === "paid" ? "processing" : order.status;
+  const completedOption = $("#orderStatusSelect").querySelector('option[value="completed"]');
+  completedOption.disabled = order.status !== "completed";
   $("#paymentStatusSelect").value = order.payment_status;
+  $("#orderRefundAlert").hidden = order.payment_status !== "refund_required";
   $("#orderShippingFee").value = order.shipping_fee ?? "";
   $("#orderShippingProvider").value = order.shipping_provider || "";
   $("#orderShippingService").value = order.shipping_service || "";
@@ -1146,53 +1183,29 @@ function closeOrderModal() {
   }
 }
 
-function normalizeWhatsAppNumber(value) {
-  let digits = String(value || "").replace(/\D/g, "");
-  if (digits.startsWith("0062")) digits = digits.slice(2);
-  else if (digits.startsWith("0")) digits = `62${digits.slice(1)}`;
-  else if (digits.startsWith("8")) digits = `62${digits}`;
-  return /^62\d{8,13}$/.test(digits) ? digits : "";
+function shippingDashboardLabel(order) {
+  if (order.customer_received_at) return `Dikonfirmasi pelanggan · ${formatDate(order.customer_received_at)}`;
+  if (order.shipping_status === "delivered") return order.tracking_delivered_at
+    ? `Kurir menyatakan terkirim${order.tracking_pod_receiver ? ` · ${order.tracking_pod_receiver}` : ""}`
+    : "Status ditandai terkirim; menunggu konfirmasi pelacakan";
+  if (order.status === "shipped") return order.tracking_last_status || "Menunggu update kurir";
+  return order.shipping_status === "ready_to_ship" ? "Siap dikirim" : order.shipping_status || "Belum dikirim";
 }
 
-function buildOrderNotification(order, nextStatus, nextPaymentStatus, nextTotal, shippingDetails) {
-  const statusChanged = order.status !== nextStatus;
-  const paymentChanged = order.payment_status !== nextPaymentStatus;
-  if (!statusChanged && !paymentChanged) return { unchanged: true };
-
-  const phone = normalizeWhatsAppNumber(order.customer_phone);
-  if (!phone) return { error: "Nomor WhatsApp pelanggan tidak valid. Perubahan tetap disimpan, tetapi notifikasi tidak dapat disiapkan." };
-
-  const lines = [
-    `Halo ${order.customer_name}, kami dari Urbann Attier ingin memberi kabar tentang pesanan Anda.`,
-    `Nomor pesanan: ${order.order_number}`,
-  ];
-  if (statusChanged) lines.push(`Tahap pesanan: ${orderStatusLabel(nextStatus)}.`);
-  if (paymentChanged) lines.push(`Status pembayaran: ${paymentStatusLabel(nextPaymentStatus, order.payment_method)}.`);
-
-  if (nextPaymentStatus === "waiting_confirmation") {
-    lines.push("Pembayaran yang Anda laporkan sedang kami periksa.");
-  } else if (nextPaymentStatus === "paid") {
-    lines.push("Pembayaran sudah kami verifikasi. Pesanan Anda sedang diproses.");
-  } else if (nextPaymentStatus === "rejected") {
-    lines.push("Pembayaran belum dapat kami konfirmasi. Silakan hubungi admin untuk pengecekan lebih lanjut.");
-  } else if (nextPaymentStatus === "refunded") {
-    lines.push("Pengembalian dana pesanan Anda sudah dicatat. Silakan hubungi admin bila memerlukan rincian.");
+function updateManualWhatsAppLink(phone) {
+  let number = String(phone || "").replace(/\D/g, "");
+  if (number.startsWith("0062")) number = number.slice(2);
+  else if (number.startsWith("0")) number = `62${number.slice(1)}`;
+  else if (number.startsWith("8")) number = `62${number}`;
+  const message = $("#manualWhatsAppMessage").value.trim();
+  const link = $("#sendManualWhatsApp");
+  if (!number || !message) {
+    link.removeAttribute("href");
+    link.setAttribute("aria-disabled", "true");
+    return;
   }
-
-  if (["awaiting_payment", "processing", "shipped", "completed"].includes(nextStatus)) {
-    lines.push(`Total pesanan termasuk ongkir: ${formatRupiah(nextTotal)}.`);
-  }
-  if (nextStatus === "shipped") {
-    const carrier = [shippingDetails.provider, shippingDetails.service].filter(Boolean).join(" ");
-    if (carrier) lines.push(`Ekspedisi: ${carrier}.`);
-    if (shippingDetails.trackingNumber) lines.push(`Nomor resi: ${shippingDetails.trackingNumber}.`);
-  }
-  if (nextStatus === "cancelled") lines.push("Pesanan ini telah dibatalkan. Silakan hubungi admin jika ada pertanyaan.");
-  if (nextStatus === "completed") lines.push("Terima kasih telah berbelanja di Urbann Attier.");
-  lines.push("", "Pesan ini disiapkan oleh dashboard. Mohon balas jika Anda membutuhkan bantuan.");
-
-  const url = `https://wa.me/${phone}?text=${encodeURIComponent(lines.join("\n"))}`;
-  return { url };
+  link.href = `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+  link.removeAttribute("aria-disabled");
 }
 
 async function saveOrder(event) {
@@ -1209,7 +1222,13 @@ async function saveOrder(event) {
     if (order.status === "cancelled" && nextStatus !== "cancelled") {
       throw new Error("Pesanan yang sudah dibatalkan tidak dapat dibuka kembali.");
     }
+    if (order.payment_status === "refund_required" && (nextStatus !== "cancelled" || !["refund_required", "refunded"].includes(nextPaymentStatus))) {
+      throw new Error("Pesanan ini harus tetap dibatalkan. Tandai Dana dikembalikan hanya setelah refund benar-benar dilakukan.");
+    }
     if (nextPaymentStatus === "paid" && nextStatus !== "shipped" && nextStatus !== "completed" && nextStatus !== "cancelled") nextStatus = "processing";
+    if (nextPaymentStatus === "refund_required" && nextStatus !== "cancelled") {
+      throw new Error("Status Refund perlu ditangani hanya berlaku untuk pesanan yang dibatalkan karena stok tidak tersedia.");
+    }
     if (["awaiting_payment", "processing", "shipped", "completed"].includes(nextStatus) && shippingFee == null) {
       throw new Error("Isi ongkos kirim sebelum pesanan dikonfirmasi atau diproses. Isi 0 jika tanpa ongkir.");
     }
@@ -1222,8 +1241,8 @@ async function saveOrder(event) {
     if (nextStatus === "shipped" && !$("#orderTrackingNumber").value.trim()) {
       throw new Error("Isi nomor resi sebelum menandai pesanan dikirim.");
     }
-    if (nextStatus === "completed" && order.status !== "shipped" && order.status !== "completed") {
-      throw new Error("Ubah tahap menjadi Dikirim terlebih dahulu sebelum menandai Selesai.");
+    if (nextStatus === "completed" && order.status !== "completed") {
+      throw new Error("Status diterima pelanggan akan diperbarui otomatis setelah pelanggan mengonfirmasi melalui invoice.");
     }
     if (nextPaymentStatus === "refunded" && nextStatus !== "cancelled") {
       throw new Error("Ubah tahap pesanan menjadi Dibatalkan saat dana dikembalikan.");
@@ -1237,7 +1256,7 @@ async function saveOrder(event) {
     if (nextStatus === "cancelled" && nextPaymentStatus === "paid") {
       throw new Error("Pesanan batal tidak dapat disimpan sebagai lunas. Verifikasi status pembayaran dan refund terlebih dahulu.");
     }
-    if (nextPaymentStatus === "refunded" && order.payment_status !== "paid" && order.payment_status !== "refunded") {
+    if (nextPaymentStatus === "refunded" && order.payment_status !== "paid" && order.payment_status !== "refund_required" && order.payment_status !== "refunded") {
       throw new Error("Refund hanya bisa dicatat setelah pembayaran sebelumnya lunas.");
     }
   } catch (error) {
@@ -1254,7 +1273,7 @@ async function saveOrder(event) {
     shipping_provider: $("#orderShippingProvider").value.trim() || null,
     shipping_service: $("#orderShippingService").value.trim() || null,
     tracking_number: $("#orderTrackingNumber").value.trim() || null,
-    shipping_status: nextStatus === "shipped" ? "shipped" : nextStatus === "completed" ? "delivered" : nextStatus === "processing" ? "ready_to_ship" : nextStatus === "cancelled" ? order.shipping_status : (shippingFee == null ? "waiting_quote" : "ready_to_ship"),
+    shipping_status: nextStatus === "shipped" ? (order.shipping_status === "delivered" ? "delivered" : "shipped") : nextStatus === "completed" ? "delivered" : nextStatus === "processing" ? "ready_to_ship" : nextStatus === "cancelled" ? order.shipping_status : (shippingFee == null ? "waiting_quote" : "ready_to_ship"),
   };
   if (!order.confirmed_at && nextStatus !== "needs_confirmation") {
     update.confirmed_at = now;
@@ -1272,13 +1291,6 @@ async function saveOrder(event) {
     update.paid_confirmed_by_email = null;
   }
 
-  const notification = buildOrderNotification(order, nextStatus, nextPaymentStatus, update.total_amount, {
-    provider: update.shipping_provider,
-    service: update.shipping_service,
-    trackingNumber: update.tracking_number,
-  });
-  const notificationTab = notification.url ? window.open("about:blank", "_blank") : null;
-
   state.busy = true;
   $("#saveOrderButton").disabled = true;
   $("#saveOrderButton").textContent = "Menyimpan…";
@@ -1286,29 +1298,9 @@ async function saveOrder(event) {
   try {
     const { error } = await supabaseClient.from("orders").update(update).eq("id", order.id);
     if (error) throw error;
-    if (notification.url) {
-      const link = $("#orderNotificationLink");
-      link.href = notification.url;
-      link.hidden = false;
-      link.textContent = notificationTab && !notificationTab.closed
-        ? `Pesan WhatsApp pesanan ${order.order_number} sudah disiapkan. Tekan Kirim di WhatsApp.`
-        : `Buka WhatsApp untuk mengirim pemberitahuan pesanan ${order.order_number}`;
-      if (notificationTab && !notificationTab.closed) {
-        notificationTab.location.href = notification.url;
-        notificationTab.opener = null;
-        setStatus("#ordersStatus", `Pesanan ${order.order_number} berhasil diperbarui. Pesan WhatsApp sudah disiapkan; admin perlu menekan Kirim.`);
-      } else {
-        setStatus("#ordersStatus", `Pesanan ${order.order_number} berhasil diperbarui. Klik tautan WhatsApp di atas untuk menyiapkan pemberitahuan.`);
-      }
-    } else if (notification.error) {
-      if (notificationTab && !notificationTab.closed) notificationTab.close();
-      $("#orderNotificationLink").hidden = true;
-      setStatus("#ordersStatus", `${order.order_number} berhasil diperbarui. ${notification.error}`, true);
-    } else {
-      if (notificationTab && !notificationTab.closed) notificationTab.close();
-      $("#orderNotificationLink").hidden = true;
-      setStatus("#ordersStatus", `Pesanan ${order.order_number} berhasil diperbarui. Tidak ada perubahan status untuk diberitahukan.`);
-    }
+    setStatus("#ordersStatus", order.whatsapp_notifications_opt_in
+      ? `Pesanan ${order.order_number} berhasil diperbarui. Admin dapat mengirim pesan pembaruan secara manual dari detail pesanan.`
+      : `Pesanan ${order.order_number} berhasil diperbarui. Pelanggan belum menyetujui pembaruan WhatsApp.`);
     $("#orderModal").hidden = true;
     await Promise.all([loadOrders(), loadOverview()]);
   } catch (error) {
@@ -2079,6 +2071,10 @@ document.querySelectorAll("[data-open-orders]").forEach((button) => {
   });
 });
 $("#orderForm").addEventListener("submit", saveOrder);
+$("#manualWhatsAppMessage").addEventListener("input", () => {
+  const order = state.orders.find((item) => item.id === state.editingOrderId);
+  if (order) updateManualWhatsAppLink(order.customer_phone);
+});
 $("#markOrderReturnedButton").addEventListener("click", async () => {
   if (!state.editingOrderId) return;
   if (!confirm("Pastikan permintaan retur diajukan dalam 3 hari dan video unboxing sudah diperiksa. Tandai pesanan ini sebagai retur? Komisi affiliate terkait akan dibatalkan.")) return;

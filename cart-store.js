@@ -1,5 +1,12 @@
 const UrbannCart = (() => {
-  const storageKey = "urbann-attier-cart-v1";
+  const isLocalPreview = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+  const configuredProjectUrl = window.URBANN_SUPABASE_CONFIG?.url || "";
+  const projectRef = isLocalPreview
+    ? configuredProjectUrl.match(/^https:\/\/([a-z0-9-]+)\.supabase\.co\/?$/i)?.[1]
+    : null;
+  const storageKey = projectRef
+    ? `urbann-attier-cart-v1:${projectRef}`
+    : "urbann-attier-cart-v1";
 
   function getItems() {
     try {

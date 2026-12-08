@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="admin.css" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="admin.js?v=20261125-affiliate" defer></script>
+    <script src="admin.js?v=20261208-manual-whatsapp" defer></script>
   </head>
   <body class="admin-body">
     <main class="admin-shell">
@@ -59,7 +59,6 @@
             <button class="admin-nav-button" type="button" data-admin-view="affiliates">Affiliate</button>
           </nav>
           <p class="dashboard-status" id="dashboardStatus" role="status" aria-live="polite"></p>
-          <a class="order-notification-link" id="orderNotificationLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Kirim pemberitahuan WhatsApp pelanggan</a>
 
           <section class="admin-page" id="overviewPage">
             <div class="page-heading">
@@ -74,7 +73,7 @@
             <section class="stat-grid" aria-label="Ringkasan toko">
               <article class="stat-card"><span>Produk</span><strong id="productCount">—</strong><small>Semua produk di katalog</small></article>
               <article class="stat-card"><span>Pesanan</span><strong id="orderCount">—</strong><small>Total pesanan tersimpan</small><button class="stat-card-link" type="button" data-open-orders="all">Kelola pesanan</button></article>
-              <article class="stat-card"><span>Perlu tindakan admin</span><strong id="pendingCount">—</strong><small>Pesanan baru atau transfer yang dilaporkan</small><button class="stat-card-link" type="button" data-open-orders="pending">Tinjau pesanan</button></article>
+              <article class="stat-card"><span>Perlu tindakan admin</span><strong id="pendingCount">—</strong><small>Pesanan baru, transfer yang dilaporkan, atau refund</small><button class="stat-card-link" type="button" data-open-orders="pending">Tinjau pesanan</button></article>
             </section>
 
             <section class="panel" aria-labelledby="recentOrdersTitle">
@@ -191,7 +190,7 @@
               <div class="panel-heading product-panel-heading">
                 <div><p class="eyebrow">DAFTAR TRANSAKSI</p><h2 id="ordersPageTitle">Semua pesanan</h2></div>
                 <div class="orders-filters">
-                  <label for="orderFilter"><span class="sr-only">Filter pesanan</span><select id="orderFilter"><option value="all">Semua tahap</option><option value="pending">Perlu tindakan admin</option><option value="awaiting_payment">Menunggu pembayaran</option><option value="processing">Diproses</option><option value="shipped">Dikirim</option><option value="completed">Selesai</option><option value="cancelled">Dibatalkan</option></select></label>
+                  <label for="orderFilter"><span class="sr-only">Filter pesanan</span><select id="orderFilter"><option value="all">Semua tahap</option><option value="pending">Perlu tindakan admin</option><option value="refund_required">Perlu refund</option><option value="awaiting_payment">Menunggu pembayaran</option><option value="processing">Diproses</option><option value="shipped">Dikirim</option><option value="completed">Diterima pelanggan</option><option value="cancelled">Dibatalkan</option></select></label>
                   <label class="search-field" for="orderSearch"><span class="sr-only">Cari pesanan</span><input id="orderSearch" type="search" placeholder="Cari nomor / nama pelanggan" autocomplete="off" /></label>
                 </div>
               </div>
@@ -425,17 +424,26 @@
           </div>
           <form id="orderForm" class="product-form">
             <div class="order-customer-summary" id="orderCustomerSummary"></div>
+            <p class="order-refund-alert" id="orderRefundAlert" role="alert" hidden>Pembayaran DOKU berhasil setelah pesanan kedaluwarsa, tetapi stok tidak lagi tersedia. Pesanan tetap dibatalkan dan tidak dapat diproses atau dikirim. Tangani pengembalian dana di DOKU; setelah refund benar-benar dilakukan, ubah status pembayaran menjadi Dana dikembalikan.</p>
             <section class="form-section"><div><h3>Rincian produk</h3></div><div class="table-scroll"><table class="order-items-table"><thead><tr><th>Produk / pilihan</th><th>Jumlah</th><th>Harga / pcs</th><th>Subtotal</th></tr></thead><tbody id="orderItemsBody"></tbody></table></div></section>
             <div class="order-money-summary" id="orderMoneySummary"></div>
+            <div id="orderDeliveryTrackingSummary" class="order-delivery-tracking" aria-live="polite"></div>
             <div class="form-grid">
-              <div class="form-field"><label for="orderStatusSelect">Tahap pesanan</label><select id="orderStatusSelect" required><option value="needs_confirmation">Perlu konfirmasi</option><option value="awaiting_payment">Menunggu pembayaran</option><option value="processing">Diproses</option><option value="shipped">Dikirim</option><option value="completed">Selesai</option><option value="cancelled">Dibatalkan</option></select></div>
-              <div class="form-field"><label for="paymentStatusSelect">Status pembayaran</label><select id="paymentStatusSelect" required><option value="unpaid">Belum dibayar</option><option value="waiting_confirmation">Menunggu konfirmasi pembayaran</option><option value="paid">Lunas / pembayaran terverifikasi</option><option value="rejected">Ditolak / kedaluwarsa</option><option value="refunded">Dana dikembalikan</option></select></div>
+              <div class="form-field"><label for="orderStatusSelect">Tahap pesanan</label><select id="orderStatusSelect" required><option value="needs_confirmation">Perlu konfirmasi</option><option value="awaiting_payment">Menunggu pembayaran</option><option value="processing">Diproses</option><option value="shipped">Dikirim</option><option value="completed">Diterima pelanggan (otomatis)</option><option value="cancelled">Dibatalkan</option></select></div>
+              <div class="form-field"><label for="paymentStatusSelect">Status pembayaran</label><select id="paymentStatusSelect" required><option value="unpaid">Belum dibayar</option><option value="waiting_confirmation">Menunggu konfirmasi pembayaran</option><option value="paid">Lunas / pembayaran terverifikasi</option><option value="rejected">Ditolak / kedaluwarsa</option><option value="refund_required">Refund perlu ditangani</option><option value="refunded">Dana dikembalikan</option></select></div>
               <div class="form-field"><label for="orderShippingFee">Ongkos kirim (Rp)</label><input id="orderShippingFee" type="number" min="0" step="1" placeholder="Isi 0 jika tanpa ongkir" /></div>
               <div class="form-field"><label for="orderShippingProvider">Ekspedisi</label><input id="orderShippingProvider" maxlength="100" placeholder="Contoh: JNE" /></div>
               <div class="form-field"><label for="orderShippingService">Layanan</label><input id="orderShippingService" maxlength="100" placeholder="Contoh: REG" /></div>
               <div class="form-field"><label for="orderTrackingNumber">Nomor resi</label><input id="orderTrackingNumber" maxlength="120" /></div>
             </div>
-            <p class="order-workflow-note" id="orderWorkflowNote">Status pembayaran DOKU berubah otomatis setelah notifikasi valid diterima. Untuk transfer manual, cocokkan bukti sebelum memilih Lunas. Pesanan lunas dapat dilanjutkan ke tahap Diproses. Setelah perubahan disimpan, WhatsApp akan disiapkan; admin tetap menekan Kirim. Untuk retur, periksa nomor pesanan dan video unboxing sebelum memproses permintaan. Batas retur 3 hari setelah pesanan diterima.</p>
+            <p class="order-workflow-note" id="orderWorkflowNote">Status pembayaran DOKU diperbarui otomatis. Perubahan pesanan tidak mengirim WhatsApp otomatis. Untuk pelanggan yang sudah menyetujui pembaruan, admin dapat memeriksa dan mengirim pesan melalui WhatsApp Business secara manual. Masukkan kurir dan resi saat mengubah pesanan menjadi Dikirim. Status Diterima pelanggan hanya ditetapkan setelah pelanggan mengonfirmasi melalui tautan invoice.</p>
+            <section class="manual-whatsapp-panel" id="manualWhatsAppPanel" hidden>
+              <div><h3>Pesan WhatsApp untuk pelanggan</h3><p>Pesan disiapkan dari invoice dan status terbaru. Periksa atau lengkapi alasan sebelum mengirim.</p></div>
+              <label for="manualWhatsAppMessage">Isi pesan</label>
+              <textarea id="manualWhatsAppMessage" rows="9" maxlength="4000"></textarea>
+              <small id="manualWhatsAppHelp">Admin akan membuka WhatsApp Business dan menekan tombol Kirim sendiri.</small>
+              <a class="button button-primary" id="sendManualWhatsApp" href="#" target="_blank" rel="noopener noreferrer">Buka WhatsApp untuk mengirim</a>
+            </section>
             <div class="form-field" id="returnRequestField" hidden><label for="returnRequestReceivedAt">Waktu pelanggan mengajukan retur</label><input id="returnRequestReceivedAt" type="datetime-local" /><small>Gunakan waktu pesan WhatsApp diterima; pengajuan harus masuk dalam 3 hari setelah barang diterima.</small></div>
             <p class="form-status product-form-status" id="orderFormStatus" role="status" aria-live="polite"></p>
             <div class="modal-actions order-modal-actions"><button class="button button-small" id="markOrderReturnedButton" type="button" hidden>Tandai retur diterima</button><button class="button button-quiet" id="cancelOrderEdit" type="button">Tutup</button><button class="button button-quiet" id="printOrderInvoice" type="button">Cetak invoice A6</button><button class="button button-primary" id="saveOrderButton" type="submit">Simpan perubahan</button></div>

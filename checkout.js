@@ -6,10 +6,21 @@ const recipientForm = document.querySelector("#recipientForm");
 const checkoutActionStatus = document.querySelector("#checkoutActionStatus");
 const checkoutWhatsAppButton = document.querySelector("#checkoutPaymentButton");
 const dokuPaymentResult = document.querySelector("#dokuPaymentResult");
+const dokuPaymentStage = document.querySelector("#dokuPaymentStage");
+const dokuPaymentIcon = document.querySelector("#dokuPaymentIcon");
+const dokuPaymentEyebrow = document.querySelector("#dokuPaymentEyebrow");
 const dokuPaymentTitle = document.querySelector("#dokuPaymentTitle");
 const dokuPaymentMessage = document.querySelector("#dokuPaymentMessage");
-const dokuPaymentDetail = document.querySelector("#dokuPaymentDetail");
-const retryDokuPaymentStatusButton = document.querySelector("#retryDokuPaymentStatus");
+const paymentInvoice = document.querySelector("#paymentInvoice");
+const invoiceOrderNumber = document.querySelector("#invoiceOrderNumber");
+const invoiceOrderDate = document.querySelector("#invoiceOrderDate");
+const invoiceStatusBadge = document.querySelector("#invoiceStatusBadge");
+const invoiceRecipient = document.querySelector("#invoiceRecipient");
+const invoiceShipping = document.querySelector("#invoiceShipping");
+const invoicePaymentMethod = document.querySelector("#invoicePaymentMethod");
+const invoiceItems = document.querySelector("#invoiceItems");
+const invoiceTotals = document.querySelector("#invoiceTotals");
+const invoicePaymentNote = document.querySelector("#invoicePaymentNote");
 const destinationSearchInput = document.querySelector("#shippingDestinationSearch");
 const destinationSearchButton = document.querySelector("#searchShippingDestination");
 const destinationResults = document.querySelector("#shippingDestinationResults");
@@ -17,9 +28,10 @@ const destinationSelectedMessage = document.querySelector("#shippingDestinationS
 const loadShippingRatesButton = document.querySelector("#loadShippingRates");
 const shippingRateStatus = document.querySelector("#shippingRateStatus");
 const shippingRateList = document.querySelector("#shippingRateList");
-const checkoutTokenStorageKey = "urbann-attier-checkout-token-v1";
-const checkoutFingerprintStorageKey = "urbann-attier-checkout-fingerprint-v1";
-const dokuPaymentStatusTokenStorageKey = "urbann-attier-doku-status-token-v1";
+const checkoutProjectRef = window.URBANN_SUPABASE_CONFIG?.url?.match(/^https:\/\/([a-z0-9-]+)\.supabase\.co\/?$/i)?.[1] || "default";
+const checkoutTokenStorageKey = `urbann-attier-checkout-token-v1:${checkoutProjectRef}`;
+const checkoutFingerprintStorageKey = `urbann-attier-checkout-fingerprint-v1:${checkoutProjectRef}`;
+const dokuPaymentStatusTokenStorageKey = `urbann-attier-doku-status-token-v1:${checkoutProjectRef}`;
 const SHIPPING_WEIGHT_PER_PIECE_GRAMS = 500;
 const isDokuPaymentReturn = new URLSearchParams(window.location.search).get("payment_return") === "doku";
 
@@ -55,6 +67,7 @@ function getCheckoutPayloadSnapshot() {
     district: String(recipient.get("district") || "").trim(),
     postal_code: String(recipient.get("postalCode") || "").trim(),
     note: String(recipient.get("note") || "").trim(),
+    whatsapp_notifications_opt_in: recipient.get("whatsappNotificationsOptIn") === "on",
   };
   const cartSnapshot = items.map((item) => ({
     product_id: Number(item.productId),
@@ -557,17 +570,19 @@ recipientForm?.addEventListener("submit", async (event) => {
   checkoutActionStatus.textContent = "Memeriksa stok, harga, dan tarif pengiriman di server.";
 
   try {
-    try {
-      const analyticsContext = await window.urbannGetAnalyticsContext?.();
-      if (analyticsContext?.clientId && analyticsContext?.sessionId) {
-        const { error: analyticsError } = await client.functions.invoke("capture-ga4-checkout", {
-          body: { checkoutToken: token, ...analyticsContext },
-        });
-        if (analyticsError) console.warn("GA4 checkout context could not be saved.", analyticsError.message);
+    const analyticsCapture = (async () => {
+      try {
+        const analyticsContext = await window.urbannGetAnalyticsContext?.();
+        if (analyticsContext?.clientId && analyticsContext?.sessionId) {
+          const { error: analyticsError } = await client.functions.invoke("capture-ga4-checkout", {
+            body: { checkoutToken: token, ...analyticsContext },
+          });
+          if (analyticsError) console.warn("GA4 checkout context could not be saved.", analyticsError.message);
+        }
+      } catch (analyticsError) {
+        console.warn("GA4 checkout context could not be saved.", analyticsError);
       }
-    } catch (analyticsError) {
-      console.warn("GA4 checkout context could not be saved.", analyticsError);
-    }
+    })();
 
     const { data, error } = await client.functions.invoke("create-doku-payment", {
       body: {
@@ -584,9 +599,18 @@ recipientForm?.addEventListener("submit", async (event) => {
         },
       },
     });
+    await analyticsCapture;
+    if (error?.context?.status === 404) {
+      throw new Error("Layanan pembayaran DOKU belum aktif pada project Supabase yang dipakai. Silakan hubungi admin toko.");
+    }
     if (error) throw new Error(data?.error || await getFunctionErrorMessage(error));
     if (data?.error || !data?.paymentUrl || !data?.orderNumber) {
       throw new Error(data?.error || "Respons pembayaran tidak lengkap.");
+    }
+    try {
+      localStorage.setItem(dokuPaymentStatusTokenStorageKey, token);
+    } catch {
+      // Keep the same-tab session fallback when persistent storage is unavailable.
     }
     sessionStorage.setItem(dokuPaymentStatusTokenStorageKey, token);
 
@@ -614,9 +638,18 @@ recipientForm?.addEventListener("input", () => {
 });
 
 async function requestDokuPaymentStatus() {
-  const checkoutToken = sessionStorage.getItem(dokuPaymentStatusTokenStorageKey)
-    || sessionStorage.getItem(checkoutTokenStorageKey)
-    || "";
+  const checkoutToken = (() => {
+    try {
+      return localStorage.getItem(dokuPaymentStatusTokenStorageKey)
+        || sessionStorage.getItem(dokuPaymentStatusTokenStorageKey)
+        || sessionStorage.getItem(checkoutTokenStorageKey)
+        || "";
+    } catch {
+      return sessionStorage.getItem(dokuPaymentStatusTokenStorageKey)
+        || sessionStorage.getItem(checkoutTokenStorageKey)
+        || "";
+    }
+  })();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(checkoutToken)) {
     throw new Error("Sesi pembayaran ini tidak ditemukan di browser. Jika Anda sudah membayar, hubungi admin dan sertakan nomor pesanan.");
   }
@@ -633,73 +666,271 @@ async function requestDokuPaymentStatus() {
   return data;
 }
 
-function showDokuPaymentStatus(data) {
-  const orderNumber = String(data.orderNumber);
-  const paymentStatus = String(data.paymentStatus);
-  const orderStatus = String(data.orderStatus || "");
-  retryDokuPaymentStatusButton.hidden = true;
-  const amount = Number(data.amount);
-  const amountLabel = Number.isSafeInteger(amount) && amount >= 0 ? ` · Total: ${UrbannCart.formatRupiah(amount)}` : "";
-  dokuPaymentDetail.textContent = `Nomor pesanan: ${orderNumber}${amountLabel}`;
-
-  if (paymentStatus === "paid" && orderStatus === "cancelled") {
-    dokuPaymentTitle.textContent = "Pembayaran terkonfirmasi, pesanan dibatalkan";
-    dokuPaymentMessage.textContent = "Catatan pembayaran menunjukkan dana telah diterima, tetapi pesanan ini dibatalkan. Hubungi admin sebelum membuat pesanan baru.";
-    sessionStorage.removeItem(checkoutTokenStorageKey);
-    sessionStorage.removeItem(checkoutFingerprintStorageKey);
-    UrbannCart.clear();
-    return true;
-  }
-  if (paymentStatus === "paid") {
-    dokuPaymentTitle.textContent = "Pembayaran berhasil";
-    dokuPaymentMessage.textContent = "DOKU telah mengonfirmasi pembayaran. Pesanan Anda tercatat lunas dan akan diproses oleh admin.";
-    sessionStorage.removeItem(checkoutTokenStorageKey);
-    sessionStorage.removeItem(checkoutFingerprintStorageKey);
-    UrbannCart.clear();
-    return true;
-  }
-  if (paymentStatus === "rejected" || paymentStatus === "refunded") {
-    dokuPaymentTitle.textContent = paymentStatus === "refunded" ? "Dana telah dikembalikan" : "Pembayaran belum berhasil";
-    dokuPaymentMessage.textContent = paymentStatus === "refunded"
-      ? "Catatan pesanan menunjukkan dana telah dikembalikan. Hubungi admin jika Anda masih memiliki pertanyaan."
-      : "DOKU melaporkan pembayaran gagal atau kedaluwarsa. Jika saldo Anda sudah terpotong, jangan membayar ulang; hubungi admin.";
-    sessionStorage.removeItem(checkoutTokenStorageKey);
-    sessionStorage.removeItem(checkoutFingerprintStorageKey);
-    return true;
-  }
-
-  dokuPaymentTitle.textContent = "Menunggu konfirmasi pembayaran";
-  dokuPaymentMessage.textContent = "Belum ada konfirmasi final dari DOKU. Status akan diperbarui setelah notifikasi pembayaran diterima. Jika Anda sudah membayar, jangan membayar ulang.";
-  return false;
+function formatInvoiceDate(value) {
+  if (!value) return "Belum tersedia";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Belum tersedia";
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(date);
 }
 
-async function checkDokuPaymentStatus({ retry = false } = {}) {
+function appendInvoiceTotal(label, amount, { emphasis = false, discount = false } = {}) {
+  if (amount == null) return;
+  const row = document.createElement("div");
+  row.className = `payment-invoice-total${emphasis ? " is-emphasis" : ""}`;
+  const name = document.createElement("dt");
+  const value = document.createElement("dd");
+  name.textContent = label;
+  value.textContent = `${discount && Number(amount) > 0 ? "−" : ""}${UrbannCart.formatRupiah(amount)}`;
+  row.append(name, value);
+  invoiceTotals.append(row);
+}
+
+function renderPaymentInvoice(data) {
+  const invoice = data.invoice || {};
+  const customer = invoice.customer || {};
+  const shipping = invoice.shipping || {};
+  const totals = invoice.totals || {};
+  const status = String(data.paymentStatus || "");
+
+  invoiceOrderNumber.textContent = `Nomor pesanan: ${String(data.orderNumber || "—")}`;
+  invoiceOrderDate.textContent = `Dibuat: ${formatInvoiceDate(invoice.createdAt)}`;
+  invoiceStatusBadge.dataset.status = status;
+  if (status === "paid") {
+    invoiceStatusBadge.textContent = data.orderStatus === "cancelled" ? "Lunas · perlu ditinjau" : "Lunas";
+  } else if (status === "refunded") {
+    invoiceStatusBadge.textContent = "Dana dikembalikan";
+  } else if (status === "refund_required") {
+    invoiceStatusBadge.textContent = "Perlu penanganan admin";
+  } else if (status === "rejected" || status === "expired") {
+    invoiceStatusBadge.textContent = "Tidak berhasil";
+  } else if (status === "waiting_confirmation" || status === "unpaid") {
+    invoiceStatusBadge.textContent = "Tertunda · menunggu konfirmasi";
+  } else {
+    invoiceStatusBadge.textContent = "Menunggu konfirmasi";
+  }
+
+  const recipientLines = [customer.name, customer.phone, customer.address,
+    [customer.district, customer.city, customer.province, customer.postalCode].filter(Boolean).join(", "),
+    customer.note ? `Catatan kurir: ${customer.note}` : ""];
+  invoiceRecipient.replaceChildren();
+  recipientLines.filter(Boolean).forEach((line) => {
+    const part = document.createElement("span");
+    part.textContent = String(line);
+    invoiceRecipient.append(part);
+  });
+
+  invoiceShipping.textContent = [shipping.provider, shipping.service].filter(Boolean).join(" · ") || "Informasi layanan pengiriman belum tersedia.";
+  const paymentMethod = String(invoice.paymentMethod || "DOKU");
+  invoicePaymentMethod.textContent = paymentMethod === "doku_checkout"
+    ? "DOKU"
+    : paymentMethod.replaceAll("_", " ");
+  invoiceItems.replaceChildren();
+  const items = Array.isArray(invoice.items) ? invoice.items : [];
+  if (!items.length) {
+    const emptyMessage = document.createElement("p");
+    emptyMessage.className = "payment-invoice-empty";
+    emptyMessage.textContent = "Rincian produk belum tersedia. Hubungi admin dengan menyertakan nomor pesanan.";
+    invoiceItems.append(emptyMessage);
+  }
+  const tierLabels = { ecer: "Ecer", serian: "Serian", grosir: "Grosir" };
+  items.forEach((item) => {
+    const row = document.createElement("article");
+    row.className = "payment-invoice-item";
+    const details = document.createElement("div");
+    const title = document.createElement("strong");
+    const variant = document.createElement("span");
+    const pricing = document.createElement("span");
+    const quantity = document.createElement("span");
+    const lineTotal = document.createElement("strong");
+    title.textContent = String(item.productName || "Produk Urbann Attier");
+    variant.textContent = [item.colorName, item.sizeName].filter(Boolean).join(" · ");
+    pricing.textContent = `${tierLabels[item.pricingTier] || "Harga"} · ${UrbannCart.formatRupiah(item.unitPrice)} / pcs`;
+    quantity.textContent = `${Number(item.quantity) || 0} pcs`;
+    lineTotal.textContent = UrbannCart.formatRupiah(item.lineTotal);
+    details.append(title, variant, pricing);
+    row.append(details, quantity, lineTotal);
+    invoiceItems.append(row);
+  });
+
+  invoiceTotals.replaceChildren();
+  appendInvoiceTotal("Subtotal produk", totals.subtotal);
+  if (Number(totals.discount) > 0) appendInvoiceTotal("Diskon member", totals.discount, { discount: true });
+  appendInvoiceTotal("Biaya pengemasan", totals.packaging);
+  appendInvoiceTotal("Ongkos kirim", totals.shipping);
+  appendInvoiceTotal("Total pembayaran", totals.total ?? data.amount, { emphasis: true });
+
+  invoicePaymentNote.textContent = data.paymentReconciliationRequired
+    ? "Pembayaran diterima. Pesanan sedang ditinjau admin; hubungi admin sebelum membuat pesanan baru."
+    : status === "paid"
+      ? invoice.paidAt
+        ? `Dibayar melalui DOKU pada ${formatInvoiceDate(invoice.paidAt)}.`
+        : "Pembayaran tercatat melalui DOKU."
+      : status === "refunded"
+        ? "Catatan pesanan menunjukkan dana telah dikembalikan. Hubungi admin jika Anda masih memiliki pertanyaan."
+        : status === "refund_required"
+          ? "Pembayaran diterima, tetapi pesanan memerlukan penanganan admin. Admin akan menghubungi Anda mengenai pengembalian dana."
+        : status === "rejected" || status === "expired"
+          ? "Jika saldo Anda sudah terpotong, jangan membayar ulang; hubungi admin dengan nomor pesanan ini."
+          : "Jika Anda sudah membayar, jangan membayar ulang. Status akan berubah setelah notifikasi pembayaran diterima.";
+}
+
+function setPaymentStatusStage({ status, eyebrow, title, message, icon }) {
+  dokuPaymentStage.dataset.status = status;
+  dokuPaymentEyebrow.textContent = eyebrow;
+  dokuPaymentTitle.textContent = title;
+  dokuPaymentMessage.textContent = message;
+  dokuPaymentIcon.textContent = icon;
+  dokuPaymentStage.classList.remove("is-animating");
+  void dokuPaymentStage.offsetWidth;
+  dokuPaymentStage.classList.add("is-animating");
+}
+
+function waitForStatusAnimation() {
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return new Promise((resolve) => window.setTimeout(resolve, reducedMotion ? 0 : 950));
+}
+
+async function showDokuPaymentStatus(data) {
+  const paymentStatus = String(data.paymentStatus || "");
+  const orderStatus = String(data.orderStatus || "");
+  const needsReview = paymentStatus === "paid" && orderStatus === "cancelled";
+  const isPending = !["paid", "rejected", "expired", "refunded", "refund_required"].includes(paymentStatus);
+  let state;
+
+  if (needsReview) {
+    state = {
+      status: "review",
+      eyebrow: "PEMBAYARAN DITERIMA",
+      title: "Pesanan sedang ditinjau",
+      message: data.paymentReconciliationRequired
+        ? "Pembayaran berhasil, tetapi stok perlu ditinjau admin. Hubungi admin sebelum membuat pesanan baru."
+        : "Pembayaran berhasil, tetapi pesanan perlu diperiksa admin.",
+      icon: "✓",
+    };
+  } else if (paymentStatus === "paid") {
+    state = {
+      status: "success",
+      eyebrow: "PEMBAYARAN BERHASIL",
+      title: "Pembayaran berhasil",
+      message: "DOKU telah mengonfirmasi pembayaran. Invoice pesanan Anda siap.",
+      icon: "✓",
+    };
+  } else if (paymentStatus === "refunded") {
+    state = {
+      status: "refunded",
+      eyebrow: "PENGEMBALIAN DANA",
+      title: "Dana telah dikembalikan",
+      message: "Status pengembalian dana tercatat pada invoice pesanan Anda.",
+      icon: "↶",
+    };
+  } else if (paymentStatus === "rejected" || paymentStatus === "expired" || paymentStatus === "refunded") {
+    state = {
+      status: "failure",
+      eyebrow: "PEMBAYARAN BELUM BERHASIL",
+      title: paymentStatus === "expired" ? "Pembayaran kedaluwarsa" : "Pembayaran belum berhasil",
+      message: "Periksa invoice dan hubungi admin jika saldo Anda sudah terpotong.",
+      icon: "×",
+    };
+  } else if (paymentStatus === "refund_required") {
+    state = {
+      status: "review",
+      eyebrow: "PEMBAYARAN DITERIMA",
+      title: "Pengembalian dana sedang ditangani",
+      message: "Pembayaran berhasil, tetapi stok perlu ditinjau admin sebelum pesanan dapat dipenuhi.",
+      icon: "✓",
+    };
+  } else {
+    state = {
+      status: "pending",
+      eyebrow: "MENUNGGU KONFIRMASI",
+      title: "Pembayaran masih diproses",
+      message: "Kami belum menerima konfirmasi final dari DOKU. Invoice tetap tersedia di bawah.",
+      icon: "…",
+    };
+  }
+
+  renderPaymentInvoice(data);
+  setPaymentStatusStage(state);
+  paymentInvoice.hidden = true;
+  await waitForStatusAnimation();
+  dokuPaymentStage.hidden = true;
+  paymentInvoice.hidden = false;
+  paymentInvoice.classList.remove("is-revealing");
+  void paymentInvoice.offsetWidth;
+  paymentInvoice.classList.add("is-revealing");
+
+  if (paymentStatus === "paid") {
+    try { localStorage.removeItem(dokuPaymentStatusTokenStorageKey); } catch { /* storage may be unavailable */ }
+    sessionStorage.removeItem(dokuPaymentStatusTokenStorageKey);
+    sessionStorage.removeItem(checkoutTokenStorageKey);
+    sessionStorage.removeItem(checkoutFingerprintStorageKey);
+    UrbannCart.clear();
+  } else if (paymentStatus === "rejected" || paymentStatus === "expired" || paymentStatus === "refunded") {
+    try { localStorage.removeItem(dokuPaymentStatusTokenStorageKey); } catch { /* storage may be unavailable */ }
+    sessionStorage.removeItem(dokuPaymentStatusTokenStorageKey);
+    sessionStorage.removeItem(checkoutTokenStorageKey);
+    sessionStorage.removeItem(checkoutFingerprintStorageKey);
+  } else if (paymentStatus === "refund_required") {
+    try { localStorage.removeItem(dokuPaymentStatusTokenStorageKey); } catch { /* storage may be unavailable */ }
+    sessionStorage.removeItem(dokuPaymentStatusTokenStorageKey);
+    sessionStorage.removeItem(checkoutTokenStorageKey);
+    sessionStorage.removeItem(checkoutFingerprintStorageKey);
+  }
+  return !isPending;
+}
+
+async function checkDokuPaymentStatus() {
   if (!isDokuPaymentReturn) return;
   dokuPaymentResult.hidden = false;
-  dokuPaymentTitle.textContent = "Memeriksa pembayaran";
-  dokuPaymentMessage.textContent = "Kami sedang meminta status terbaru dari server.";
-  dokuPaymentDetail.textContent = "";
-  retryDokuPaymentStatusButton.hidden = true;
-  retryDokuPaymentStatusButton.disabled = true;
+  dokuPaymentStage.hidden = false;
+  paymentInvoice.hidden = true;
+  setPaymentStatusStage({
+    status: "checking",
+    eyebrow: "PEMBAYARAN",
+    title: "Menyiapkan invoice",
+    message: "Kami sedang mengambil status pembayaran dan rincian pesanan Anda.",
+    icon: "…",
+  });
 
-  const attempts = retry ? 1 : 8;
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
+  const retryDelays = [3000, 5000, 10000, 15000, 30000];
+  let attempt = 0;
+  let invoiceShown = false;
+  let lastPaymentStatus = "";
+  while (true) {
     try {
       const data = await requestDokuPaymentStatus();
-      if (showDokuPaymentStatus(data)) return;
-      if (attempt < attempts - 1) await new Promise((resolve) => window.setTimeout(resolve, 3000));
+      const paymentStatus = String(data.paymentStatus || "");
+      if (!invoiceShown || paymentStatus !== lastPaymentStatus) {
+        await showDokuPaymentStatus(data);
+        invoiceShown = true;
+      } else {
+        renderPaymentInvoice(data);
+      }
+      lastPaymentStatus = paymentStatus;
+      if (["paid", "rejected", "expired", "refunded", "refund_required"].includes(paymentStatus)) return;
     } catch (error) {
-      dokuPaymentTitle.textContent = "Status belum dapat diperiksa";
-      dokuPaymentMessage.textContent = error.message || "Koneksi status pembayaran bermasalah.";
-      break;
+      if (!invoiceShown) {
+        setPaymentStatusStage({
+          status: "checking",
+          eyebrow: "PEMBAYARAN",
+          title: "Menyiapkan invoice",
+          message: "Konfirmasi sedang dimuat. Halaman akan memperbarui status secara otomatis.",
+          icon: "…",
+        });
+      } else {
+        invoicePaymentNote.textContent = "Status pembayaran sedang dicoba perbarui otomatis. Invoice tetap tersimpan di halaman ini.";
+      }
     }
+    const delay = retryDelays[Math.min(attempt, retryDelays.length - 1)];
+    await new Promise((resolve) => window.setTimeout(resolve, delay));
+    attempt += 1;
   }
-
-  retryDokuPaymentStatusButton.hidden = false;
-  retryDokuPaymentStatusButton.disabled = false;
 }
 
-retryDokuPaymentStatusButton?.addEventListener("click", () => checkDokuPaymentStatus({ retry: true }));
 if (isDokuPaymentReturn) {
   dokuPaymentResult.hidden = false;
   checkoutContent.hidden = true;

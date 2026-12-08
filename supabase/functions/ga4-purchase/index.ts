@@ -116,11 +116,15 @@ export default {
         ? error.message
         : "Pengiriman event Analytics gagal.";
       if (eventId) {
-        await client.rpc("finish_ga4_purchase_event", {
-          p_event_id: eventId,
-          p_success: false,
-          p_error: message.slice(0, 500),
-        }).catch(() => undefined);
+        try {
+          await client.rpc("finish_ga4_purchase_event", {
+            p_event_id: eventId,
+            p_success: false,
+            p_error: message.slice(0, 500),
+          });
+        } catch {
+          // Keep the original analytics error if recording its failure also fails.
+        }
       }
       console.error("ga4-purchase failed:", message);
       return jsonResponse({ error: message }, 500);

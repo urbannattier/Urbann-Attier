@@ -1,18 +1,20 @@
 # Status Pembayaran dan Rilis Urbann Attier
 
-## Status saat ini — 4 Desember 2026
+## Status saat ini — 5 Desember 2026
 
-- Domain `urbannattier.com` sudah aktif. Website live masih memakai versi sebelum perubahan checkout DOKU terbaru.
+- Domain `urbannattier.com` sudah aktif.
 - Pengujian DOKU Sandbox berhasil: halaman checkout terbuka, notifikasi diterima Supabase, status pembayaran tersimpan, dan event pembelian diterima GA4.
 - Pesanan uji `UA-261204-199033DD` sudah dibatalkan setelah pengujian. Catatan pembayaran tetap `paid`; jangan diproses atau dikirim.
-- Perubahan checkout/admin dan fungsi `get-doku-payment-status` masih ada di salinan lokal. Website dan fungsi status baru belum di-deploy.
+- Perubahan website terbaru sudah dikirim ke `main` pada commit `ae72519`. Workflow deploy sebelumnya mengalami kegagalan; status run sesudah commit ini harus dipastikan di GitHub Actions sebelum menyimpulkan website live sudah terbarui.
+- Audit kode berikutnya menemukan perbaikan lokal pada halaman produk SEO dan validasi domain URL DOKU. Perubahan audit ini belum di-commit atau di-deploy.
 - Akun DOKU Production sebelumnya masih dalam peninjauan. Jangan gunakan kredensial Sandbox untuk menerima pembayaran sungguhan.
 
-## Pekerjaan sebelum pengujian lokal lengkap
+## Pekerjaan tersisa sebelum rilis Production
 
-1. Selesaikan peninjauan kode checkout, dashboard admin, dan konfirmasi status setelah pelanggan kembali dari DOKU.
-2. Jalankan website dari server lokal untuk memeriksa tampilan. Untuk menguji status pembayaran end-to-end tanpa menerbitkan website, fungsi status dan notifikasi harus berjalan pada lingkungan yang bisa diakses alur Sandbox.
-3. Uji Sandbox dari awal, termasuk status berhasil, menunggu, dan gagal/kedaluwarsa. Pastikan pesanan uji dibatalkan sesudahnya dan tidak dikirim.
+1. Selesaikan audit kode dan deploy perbaikan yang disetujui.
+2. Pastikan workflow GitHub Actions terbaru sukses dan periksa halaman live pada desktop serta ponsel.
+3. Tunggu persetujuan akun DOKU Production dan aktivasi kanal pembayarannya.
+4. Sebelum menerima pembayaran nyata, simpan kredensial Production sebagai Supabase Secrets, atur `DOKU_ENVIRONMENT=production`, dan verifikasi URL notifikasi untuk setiap kanal aktif.
 
 ## Syarat sebelum menerima pembayaran sungguhan
 

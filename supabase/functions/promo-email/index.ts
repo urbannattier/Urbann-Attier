@@ -1,5 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+type ServiceClient = ReturnType<typeof createClient<any>>;
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   // Keep in sync with current supabase-js browser preflight headers.
@@ -52,14 +54,14 @@ function unsubscribePage(message: string, actionUrl = "") {
   });
 }
 
-async function setUnsubscribed(serviceClient: ReturnType<typeof createClient>, token: string) {
+async function setUnsubscribed(serviceClient: ServiceClient, token: string) {
   if (!/^[0-9a-f-]{36}$/i.test(token)) return false;
   const { data, error } = await serviceClient.rpc("unsubscribe_customer_email_marketing", { p_token: token });
   if (error) throw error;
   return Boolean(data);
 }
 
-async function requireAdmin(request: Request, serviceClient: ReturnType<typeof createClient>) {
+async function requireAdmin(request: Request, serviceClient: ServiceClient) {
   const authorization = request.headers.get("Authorization") || "";
   const accessToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!accessToken) throw new Error("Masuk sebagai admin terlebih dahulu.");
@@ -72,7 +74,7 @@ async function requireAdmin(request: Request, serviceClient: ReturnType<typeof c
   return userResult.user;
 }
 
-async function loadRecipients(serviceClient: ReturnType<typeof createClient>) {
+async function loadRecipients(serviceClient: ServiceClient) {
   const { data, error } = await serviceClient.rpc("service_promo_email_recipients");
   if (error) throw error;
   return (data || []) as PromoRecipient[];

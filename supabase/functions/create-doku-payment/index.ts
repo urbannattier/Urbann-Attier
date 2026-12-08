@@ -123,7 +123,35 @@ async function createDokuSignature(secretKey: string, canonical: string) {
   return `HMACSHA256=${encodeBase64(new Uint8Array(signature))}`;
 }
 
-async function requestDokuCheckout(order: Record<string, unknown>, paymentId: string, client: ReturnType<typeof getServiceClient>) {
+function getDokuCallbackUrl(originHeader: string | null) {
+  const production = Deno.env.get("DOKU_ENVIRONMENT") === "production";
+  const configuredCallbackUrl = Deno.env.get("DOKU_CALLBACK_URL")?.trim()
+    || (production ? "https://urbannattier.com/checkout.html?payment_return=doku" : "");
+
+  if (!production && originHeader) {
+    try {
+      const origin = new URL(originHeader).origin;
+      const localPreviewOrigins = new Set([
+        "http://127.0.0.1:5502",
+        "http://localhost:5502",
+      ]);
+      if (localPreviewOrigins.has(origin)) {
+        return `${origin}/checkout.html?payment_return=doku`;
+      }
+    } catch {
+      // Ignore an invalid browser Origin and use the configured callback URL.
+    }
+  }
+
+  return configuredCallbackUrl;
+}
+
+async function requestDokuCheckout(
+  order: Record<string, unknown>,
+  paymentId: string,
+  client: ReturnType<typeof getServiceClient>,
+  originHeader: string | null,
+) {
   const clientId = Deno.env.get("DOKU_CLIENT_ID");
   const secretKey = Deno.env.get("DOKU_SECRET_KEY");
   if (!clientId || !secretKey) throw new Error("Kredensial DOKU belum tersedia di Supabase Secrets.");
@@ -162,7 +190,17 @@ async function requestDokuCheckout(order: Record<string, unknown>, paymentId: st
   const requestId = crypto.randomUUID();
   const requestTimestamp = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   const requestTarget = "/checkout/v1/payment";
-  const callbackUrl = "https://urbannattier.com/checkout.html?payment_return=doku";
+  const production = Deno.env.get("DOKU_ENVIRONMENT") === "production";
+  const callbackUrl = getDokuCallbackUrl(originHeader);
+  if (!callbackUrl) throw new Error("DOKU_CALLBACK_URL harus diisi dengan URL checkout staging saat menggunakan Sandbox.");
+  const callback = new URL(callbackUrl);
+  const localSandboxCallback = !production
+    && callback.protocol === "http:"
+    && ["localhost", "127.0.0.1"].includes(callback.hostname);
+  if ((callback.protocol !== "https:" && !localSandboxCallback)
+    || callback.searchParams.get("payment_return") !== "doku") {
+    throw new Error("Callback DOKU harus HTTPS, kecuali localhost untuk Sandbox, dan menyertakan payment_return=doku.");
+  }
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   if (!supabaseUrl) throw new Error("Konfigurasi server Supabase belum tersedia.");
   const notificationUrl = new URL("/functions/v1/doku-notification", supabaseUrl).toString();
@@ -184,7 +222,6 @@ async function requestDokuCheckout(order: Record<string, unknown>, paymentId: st
   const digest = await sha256Base64(body);
   const canonical = `Client-Id:${clientId}\nRequest-Id:${requestId}\nRequest-Timestamp:${requestTimestamp}\nRequest-Target:${requestTarget}\nDigest:${digest}`;
   const signature = await createDokuSignature(secretKey, canonical);
-  const production = Deno.env.get("DOKU_ENVIRONMENT") === "production";
   const endpoint = production ? "https://api.doku.com" : "https://api-sandbox.doku.com";
   const response = await fetch(`${endpoint}${requestTarget}`, {
     method: "POST",
@@ -214,7 +251,8 @@ async function requestDokuCheckout(order: Record<string, unknown>, paymentId: st
     throw new Error(`DOKU belum dapat menyiapkan pembayaran (HTTP ${response.status}). ${messages}`.trim());
   }
   const parsedUrl = new URL(paymentUrl);
-  if (parsedUrl.protocol !== "https:" || !parsedUrl.hostname.endsWith("doku.com")) {
+  if (parsedUrl.protocol !== "https:"
+    || (parsedUrl.hostname !== "doku.com" && !parsedUrl.hostname.endsWith(".doku.com"))) {
     throw new Error("Alamat halaman pembayaran yang diterima dari DOKU tidak valid.");
   }
 
@@ -293,6 +331,17 @@ Deno.serve(async (request) => {
       throw new Error("Pesanan belum mendapat data pembayaran dari database.");
     }
 
+    const whatsappOptIn = customer.whatsapp_notifications_opt_in === true;
+    const consentUpdate: Record<string, unknown> = {
+      whatsapp_notifications_opt_in: whatsappOptIn,
+    };
+    if (whatsappOptIn) {
+      consentUpdate.whatsapp_consent_at = new Date().toISOString();
+      consentUpdate.whatsapp_unsubscribed_at = null;
+    }
+    const { error: consentError } = await client.from("orders").update(consentUpdate).eq("id", result.order_id);
+    if (consentError) throw consentError;
+
     const { data: order, error: orderError } = await client
       .from("orders")
       .select("id,order_number,customer_name,customer_phone,address_line,city,postal_code,packaging_fee,shipping_fee,shipping_provider,total_amount,discount_amount,discount_base_amount,discount_percent,discount_order_number,discount_tokens_remaining,status,payment_status")
@@ -329,7 +378,12 @@ Deno.serve(async (request) => {
     if (paymentError) throw paymentError;
     preparedOrder.payment_reference = payment?.payment_reference;
 
-    const paymentUrl = await requestDokuCheckout(preparedOrder, String(result.payment_id), client);
+    const paymentUrl = await requestDokuCheckout(
+      preparedOrder,
+      String(result.payment_id),
+      client,
+      request.headers.get("origin"),
+    );
     return jsonResponse({
       orderNumber: result.order_number,
       paymentUrl,
