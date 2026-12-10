@@ -400,6 +400,16 @@
               <textarea id="productSizes" rows="4" placeholder="S | 96 | 135 | 58&#10;M | 100 | 138 | 59&#10;L | 104 | 140 | 60"></textarea>
             </div>
 
+            <div class="form-section">
+              <div><h3>Pengaturan Pengiriman</h3><p>Nilai berlaku untuk satu produk, terlepas dari pilihan warna atau ukuran. Produk lama tanpa berat tetap memakai berat standar 500 gram per pcs.</p></div>
+              <div class="form-grid shipping-fields">
+                <div class="form-field"><label for="productShippingWeight">Berat Produk (gram) *</label><input id="productShippingWeight" name="shipping_weight_grams" type="number" min="1" step="1" inputmode="numeric" placeholder="500" required /></div>
+                <div class="form-field"><label for="productPackageLength">Panjang Paket (cm) *</label><input id="productPackageLength" name="package_length_cm" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="30" required /></div>
+                <div class="form-field"><label for="productPackageWidth">Lebar Paket (cm) *</label><input id="productPackageWidth" name="package_width_cm" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="20" required /></div>
+                <div class="form-field"><label for="productPackageHeight">Tinggi Paket (cm) *</label><input id="productPackageHeight" name="package_height_cm" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="5" required /></div>
+              </div>
+            </div>
+
             <div class="form-section" id="inventorySection">
               <div class="inventory-heading"><div><h3>Stok tiap warna dan ukuran</h3><p>Angka stok adalah stok fisik. Stok yang dicadangkan untuk pembayaran akan otomatis dikunci dan ditampilkan pada katalog sebagai stok tersedia.</p></div><span id="inventoryCombinationCount">0 kombinasi</span></div>
               <div class="inventory-matrix" id="inventoryMatrix"><p class="matrix-empty">Isi warna dan ukuran terlebih dahulu.</p></div>

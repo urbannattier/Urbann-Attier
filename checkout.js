@@ -52,7 +52,11 @@ function escapeCheckoutHtml(value) {
 }
 
 function getItemsWeight(items = UrbannCart.getItems()) {
-  return items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) * SHIPPING_WEIGHT_PER_PIECE_GRAMS;
+  return items.reduce((sum, item) => {
+    const product = UrbannCart.findProduct(item.productId);
+    const weight = Number(product?.shippingWeightGrams) || SHIPPING_WEIGHT_PER_PIECE_GRAMS;
+    return sum + (Number(item.quantity) || 0) * weight;
+  }, 0);
 }
 
 function getCheckoutPayloadSnapshot() {

@@ -362,6 +362,10 @@ function mapCatalog(products, variants, images, sizes, inventory) {
       hargaGrosir: product.price_wholesale,
       hargaSerian: product.price_series,
       grosirMinimal: product.wholesale_min_qty,
+      shippingWeightGrams: product.shipping_weight_grams,
+      packageLengthCm: product.package_length_cm,
+      packageWidthCm: product.package_width_cm,
+      packageHeightCm: product.package_height_cm,
       deskripsi: product.description || "",
       ukuran: productSizes.map((size) => size.size_name),
       detailProduk: {
@@ -407,7 +411,7 @@ async function loadCatalog() {
   window.dispatchEvent(new Event("urbann:supabase-ready"));
   const [productsResult, settingsResult, categoriesResult] = await Promise.all([
     publicSupabaseClient.from("products")
-      .select("id, sku, name, slug, category, category_id, description, material, model, care_notes, price_retail, price_series, price_wholesale, wholesale_min_qty, sort_order, created_at")
+      .select("id, sku, name, slug, category, category_id, description, material, model, care_notes, price_retail, price_series, price_wholesale, wholesale_min_qty, shipping_weight_grams, package_length_cm, package_width_cm, package_height_cm, sort_order, created_at")
       .eq("is_active", true).order("sort_order", { ascending: true }).order("name", { ascending: true }),
     publicSupabaseClient.from("store_public_settings").select("packaging_fee").eq("id", 1).maybeSingle(),
     publicSupabaseClient.from("product_categories").select("id, name, slug, parent_id, sort_order").eq("is_active", true).order("sort_order").order("name"),

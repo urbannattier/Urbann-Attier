@@ -290,21 +290,39 @@ Deno.serve(async (request) => {
     const weightGrams = Number(shipping?.weightGrams);
     const courierCode = normalize(shipping?.code);
     const serviceName = String(shipping?.service ?? "").trim();
-    const quantityTotal = items.reduce((sum: number, item: Record<string, unknown>) => {
+    items.forEach((item: Record<string, unknown>) => {
       const quantity = Number(item?.quantity);
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000) throw new Error("Jumlah produk tidak valid.");
-      return sum + quantity;
-    }, 0);
-    const expectedWeight = quantityTotal * 500;
+    });
     if (!Number.isInteger(destinationId) || destinationId <= 0 || !Number.isInteger(weightGrams) || weightGrams < 1 || weightGrams > 200000 || !serviceName) {
       return jsonResponse({ error: "Pilih wilayah dan layanan pengiriman yang valid." }, 400);
     }
+
+    const itemProductIds = items.map((item: Record<string, unknown>) => Number(item?.product_id));
+    if (itemProductIds.some((productId: number) => !Number.isInteger(productId) || productId <= 0)) {
+      return jsonResponse({ error: "Produk pada pesanan tidak valid." }, 400);
+    }
+    const client = getServiceClient();
+    const uniqueProductIds = [...new Set(itemProductIds)];
+    const { data: shippingProducts, error: shippingProductsError } = await client.from("products")
+      .select("id, shipping_weight_grams").in("id", uniqueProductIds);
+    if (shippingProductsError) throw shippingProductsError;
+    const shippingWeightByProductId = new Map((shippingProducts || []).map((product) => [
+      Number(product.id), Number(product.shipping_weight_grams) || 500,
+    ]));
+    if (shippingWeightByProductId.size !== uniqueProductIds.length) {
+      return jsonResponse({ error: "Produk pada pesanan sudah tidak tersedia. Muat ulang keranjang." }, 400);
+    }
+    const expectedWeight = items.reduce((sum: number, item: Record<string, unknown>, index: number) => {
+      const productId = itemProductIds[index];
+      const quantity = Number(item.quantity);
+      return sum + quantity * (shippingWeightByProductId.get(productId) || 500);
+    }, 0);
     if (weightGrams !== expectedWeight) {
       return jsonResponse({ error: "Berat paket berubah. Hitung ulang ongkir sebelum membayar." }, 400);
     }
 
     const verifiedRate = await findShippingRate(destinationId, weightGrams, courierCode, serviceName);
-    const client = getServiceClient();
     let customerId: string | null = null;
     if (memberAccessToken) {
       const { data: authData, error: authError } = await client.auth.getUser(memberAccessToken);

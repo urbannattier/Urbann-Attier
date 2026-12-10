@@ -1384,7 +1384,7 @@ async function loadProducts() {
   renderCategoryManager();
   renderProductCategoryOptions();
   const { data, error } = await supabaseClient.from("products")
-    .select("id, sku, slug, name, category, category_id, description, material, model, care_notes, price_retail, price_series, price_wholesale, wholesale_min_qty, is_active, sort_order")
+    .select("id, sku, slug, name, category, category_id, description, material, model, care_notes, price_retail, price_series, price_wholesale, wholesale_min_qty, shipping_weight_grams, package_length_cm, package_width_cm, package_height_cm, is_active, sort_order")
     .order("sort_order", { ascending: true }).order("name", { ascending: true });
   if (error) {
     setStatus("#productsStatus", `Produk gagal dimuat: ${error.message}`, true);
@@ -1528,6 +1528,8 @@ async function renameCategory(categoryId) {
 
 function clearProductForm() {
   $("#productForm").reset();
+  ["productShippingWeight", "productPackageLength", "productPackageWidth", "productPackageHeight"]
+    .forEach((id) => { $(`#${id}`).required = true; });
   $("#wholesaleMin").value = "20";
   $("#productActive").checked = false;
   $("#productSlug").value = "";
@@ -1565,8 +1567,14 @@ async function openEditProduct(productId) {
     priceRetail: "price_retail", priceSeries: "price_series", priceWholesale: "price_wholesale",
     wholesaleMin: "wholesale_min_qty", productMaterial: "material", productModel: "model",
     productDescription: "description", productCare: "care_notes",
+    productShippingWeight: "shipping_weight_grams", productPackageLength: "package_length_cm",
+    productPackageWidth: "package_width_cm", productPackageHeight: "package_height_cm",
   };
   Object.entries(fields).forEach(([id, key]) => { $(`#${id}`).value = product[key] ?? ""; });
+  const shippingValues = [product.shipping_weight_grams, product.package_length_cm, product.package_width_cm, product.package_height_cm];
+  const hasCompleteShippingSettings = shippingValues.every((value) => value !== null && value !== undefined);
+  ["productShippingWeight", "productPackageLength", "productPackageWidth", "productPackageHeight"]
+    .forEach((id) => { $(`#${id}`).required = hasCompleteShippingSettings; });
   const selectedCategoryId = product.category_id || state.categories.find((category) => !category.parent_id && category.name.toLocaleLowerCase("id-ID") === String(product.category || "").toLocaleLowerCase("id-ID"))?.id || "";
   $("#productCategory").value = selectedCategoryId;
   $("#productActive").checked = product.is_active;
@@ -1659,6 +1667,10 @@ async function saveProduct(event) {
 
     const { rows: imageRows, colors } = parseVariantLines($("#productVariants").value);
     const sizesInput = parseSizeLines($("#productSizes").value);
+    if (!state.editingProductId && !["productShippingWeight", "productPackageLength", "productPackageWidth", "productPackageHeight"]
+      .every((id) => $(`#${id}`).value.trim() !== "")) {
+      throw new Error("Lengkapi berat dan semua dimensi paket untuk produk baru.");
+    }
     const uniqueColors = new Set(colors.map((name) => name.toLocaleLowerCase("id-ID")));
     if (uniqueColors.size !== colors.length) throw new Error("Nama warna harus unik.");
 
@@ -1675,6 +1687,10 @@ async function saveProduct(event) {
       price_series: parseNumber($("#priceSeries").value, "Harga serian", { integer: true }),
       price_wholesale: parseNumber($("#priceWholesale").value, "Harga grosir", { integer: true }),
       wholesale_min_qty: parseNumber($("#wholesaleMin").value, "Minimal grosir", { integer: true, min: 1 }) || 20,
+      shipping_weight_grams: parseNumber($("#productShippingWeight").value, "Berat produk", { integer: true, min: 1 }),
+      package_length_cm: parseNumber($("#productPackageLength").value, "Panjang paket", { min: 0.01 }),
+      package_width_cm: parseNumber($("#productPackageWidth").value, "Lebar paket", { min: 0.01 }),
+      package_height_cm: parseNumber($("#productPackageHeight").value, "Tinggi paket", { min: 0.01 }),
       is_active: $("#productActive").checked,
     };
 
