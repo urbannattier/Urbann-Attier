@@ -30,6 +30,7 @@ const state = {
   spotlightBusy: false,
   homepageSettings: null,
   promoAudienceCount: null,
+  promoAudienceMaximum: 1000,
   promoEmailBusy: false,
   promoEmailImageFile: null,
   affiliateAdminData: null,
@@ -293,27 +294,50 @@ async function invokePromoEmailFunction(body) {
 
 function updatePromoEmailSendState() {
   const hasContent = Boolean($("#promoEmailSubject").value.trim() && $("#promoEmailMessage").value.trim());
-  $("#sendPromoCampaignButton").disabled = state.promoEmailBusy || !hasContent || !state.promoAudienceCount;
+  const hasValidAudience = state.promoAudienceCount > 0 && state.promoAudienceCount <= state.promoAudienceMaximum;
+  $("#sendPromoCampaignButton").disabled = state.promoEmailBusy || !hasContent || !hasValidAudience;
+}
+
+function renderPromoEmailRecipients(recipients, recipientCount) {
+  const list = Array.isArray(recipients) ? recipients : [];
+  $("#promoEmailRecipientList").innerHTML = list.map((recipient) => `
+    <li><strong>${escapeHtml(recipient.fullName || "Nama belum diisi")}</strong><span>${escapeHtml(recipient.email || "Email tidak tersedia")}</span></li>`).join("");
+  $("#promoEmailRecipientPreview").hidden = list.length === 0;
+  const limitNote = $("#promoEmailRecipientLimitNote");
+  limitNote.hidden = list.length >= recipientCount;
+  limitNote.textContent = `Menampilkan ${list.length.toLocaleString("id-ID")} dari ${recipientCount.toLocaleString("id-ID")} penerima.`;
 }
 
 async function loadPromoEmailAudience() {
   if (!supabaseClient || state.promoEmailBusy) return;
+  const refreshButton = $("#refreshPromoAudienceButton");
+  refreshButton.disabled = true;
   state.promoAudienceCount = null;
   $("#promoEmailRecipientCount").textContent = "Memeriksa…";
+  renderPromoEmailRecipients([], 0);
   updatePromoEmailSendState();
   setStatus("#promoEmailStatus", "Memeriksa jumlah penerima yang menyetujui email promo…");
   try {
     const result = await invokePromoEmailFunction({ action: "preview" });
     state.promoAudienceCount = Number(result?.recipientCount || 0);
+    state.promoAudienceMaximum = Number(result?.maximum) || 1000;
     $("#promoEmailRecipientCount").textContent = `${state.promoAudienceCount.toLocaleString("id-ID")} member`;
-    setStatus("#promoEmailStatus", state.promoAudienceCount
-      ? "Jumlah penerima dihitung dari persetujuan aktif dan email yang sudah terverifikasi."
-      : "Belum ada member terverifikasi yang menyetujui email promo.");
+    renderPromoEmailRecipients(result?.recipients, state.promoAudienceCount);
+    if (state.promoAudienceCount > state.promoAudienceMaximum) {
+      setStatus("#promoEmailStatus", `Ada ${state.promoAudienceCount.toLocaleString("id-ID")} member yang memenuhi syarat, melebihi batas aman ${state.promoAudienceMaximum.toLocaleString("id-ID")} penerima per kampanye.`, true);
+    } else {
+      setStatus("#promoEmailStatus", state.promoAudienceCount
+        ? "Daftar menampilkan member terverifikasi yang masih menyetujui email promo."
+        : "Belum ada member terverifikasi yang menyetujui email promo.");
+    }
   } catch (error) {
     $("#promoEmailRecipientCount").textContent = "Belum tersedia";
+    renderPromoEmailRecipients([], 0);
     setStatus("#promoEmailStatus", `Daftar penerima belum dapat diperiksa: ${error.message}. Pastikan migrasi dan Edge Function promo-email sudah diterapkan.`, true);
+  } finally {
+    refreshButton.disabled = false;
+    updatePromoEmailSendState();
   }
-  updatePromoEmailSendState();
 }
 
 function handlePromoEmailImageChange(event) {

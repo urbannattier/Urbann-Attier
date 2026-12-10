@@ -17,6 +17,8 @@ type PromoRecipient = {
   unsubscribe_token: string;
 };
 
+const MAX_PROMO_EMAIL_RECIPIENTS = 1000;
+
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
@@ -120,7 +122,14 @@ Deno.serve(async (request) => {
 
     if (action === "preview") {
       const recipients = await loadRecipients(serviceClient);
-      return jsonResponse({ recipientCount: recipients.length, maximum: 1000 });
+      return jsonResponse({
+        recipientCount: recipients.length,
+        maximum: MAX_PROMO_EMAIL_RECIPIENTS,
+        recipients: recipients.slice(0, MAX_PROMO_EMAIL_RECIPIENTS).map((recipient) => ({
+          fullName: recipient.full_name,
+          email: recipient.email,
+        })),
+      });
     }
 
     if (action === "history") {
@@ -148,7 +157,7 @@ Deno.serve(async (request) => {
 
     const recipients = await loadRecipients(serviceClient);
     if (!recipients.length) return jsonResponse({ error: "Belum ada member terverifikasi yang menyetujui email promo." }, 409);
-    if (recipients.length > 1000) return jsonResponse({ error: "Jumlah penerima melebihi batas aman 1.000. Kirim dalam kampanye terpisah setelah batas ditingkatkan." }, 413);
+    if (recipients.length > MAX_PROMO_EMAIL_RECIPIENTS) return jsonResponse({ error: "Jumlah penerima melebihi batas aman 1.000. Kirim dalam kampanye terpisah setelah batas ditingkatkan." }, 413);
 
     const { data: campaign, error: insertError } = await serviceClient.from("promo_email_campaigns").insert({
       created_by: user.id,

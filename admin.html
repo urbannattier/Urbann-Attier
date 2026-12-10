@@ -292,6 +292,11 @@
             <section class="panel promo-email-compose" aria-labelledby="promoEmailComposeTitle">
               <div class="panel-heading"><p class="eyebrow">BUAT KAMPANYE</p><h2 id="promoEmailComposeTitle">Tulis email untuk member</h2></div>
               <div class="promo-email-audience"><div><span>Penerima yang saat ini menyetujui</span><strong id="promoEmailRecipientCount">Belum diperiksa</strong></div><button class="button button-small" id="refreshPromoAudienceButton" type="button">Periksa penerima</button></div>
+              <section class="promo-email-recipient-preview" id="promoEmailRecipientPreview" aria-labelledby="promoEmailRecipientPreviewTitle" hidden>
+                <h3 id="promoEmailRecipientPreviewTitle">Member yang akan menerima email</h3>
+                <ul class="promo-email-recipient-list" id="promoEmailRecipientList"></ul>
+                <p class="dashboard-note" id="promoEmailRecipientLimitNote" hidden></p>
+              </section>
               <label class="form-field" for="promoEmailSubject"><span>Subjek email</span><input id="promoEmailSubject" maxlength="150" placeholder="Contoh: Koleksi terbaru Urbann Attier sudah hadir" /></label>
               <label class="form-field" for="promoEmailMessage"><span>Isi email</span><textarea id="promoEmailMessage" rows="8" maxlength="5000" placeholder="Tulis informasi promo atau produk baru untuk member..."></textarea><small>Maksimal 5.000 karakter. Tautan https:// di dalam teks akan otomatis bisa diklik.</small></label>
               <label class="form-field" for="promoEmailImageFile"><span>Gambar email (opsional)</span><input id="promoEmailImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif" /><small id="promoEmailImageFileName">Pilih gambar dari perangkat ini. JPG, PNG, WebP, atau AVIF; maksimal 10 MB. Gambar diunggah otomatis saat email dikirim.</small></label>

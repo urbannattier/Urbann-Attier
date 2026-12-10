@@ -668,6 +668,42 @@ tbody tr:last-child td {
   color: var(--admin-gold-dark);
   font-size: 21px;
 }
+.promo-email-recipient-preview {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--admin-line);
+  border-radius: 10px;
+  background: #fff;
+}
+.promo-email-recipient-preview h3 {
+  margin: 0 0 12px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 17px;
+}
+.promo-email-recipient-list {
+  display: grid;
+  max-height: 280px;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.promo-email-recipient-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #faf7f1;
+  overflow-wrap: anywhere;
+}
+.promo-email-recipient-list li span {
+  color: var(--admin-muted);
+}
+.promo-email-recipient-preview .dashboard-note {
+  margin: 10px 0 0;
+}
 .promo-email-audience span,
 .promo-email-actions .dashboard-note {
   color: var(--admin-muted);
@@ -1607,6 +1643,7 @@ tbody tr:last-child td {
   .utm-result-row { flex-direction: column; }
   .utm-qr-result { align-items: flex-start; flex-direction: column; }
   .utm-qr-result img { width: min(220px, 100%); height: auto; aspect-ratio: 1; }
+  .promo-email-recipient-list li { grid-template-columns: 1fr; gap: 4px; }
 }
 
 @page {
