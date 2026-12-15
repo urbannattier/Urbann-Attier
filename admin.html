@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="admin.css" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="admin.js?v=20261208-manual-whatsapp" defer></script>
+    <script src="admin.js?v=20261215-member-benefits" defer></script>
   </head>
   <body class="admin-body">
     <main class="admin-shell">
@@ -241,7 +241,7 @@
                 <h1>Sorotan &amp; promo</h1>
                 <p class="dashboard-welcome">Atur teaser produk yang akan hadir dan promo aktif. Konten akan tampil di atas hero website sesuai status serta tanggal yang Anda pilih.</p>
               </div>
-              <button class="button button-primary heading-action" id="saveHomepageContentButton" type="button">Simpan konten</button>
+              <button class="button button-primary heading-action" id="saveHomepageContentButton" type="button">Simpan pengaturan</button>
             </div>
             <p class="products-status" id="homepageContentStatus" role="status" aria-live="polite"></p>
             <div class="spotlight-admin-grid">
@@ -275,7 +275,23 @@
                 <div class="form-field"><label for="homepagePromoImageUrl">Alamat foto (opsional)</label><input id="homepagePromoImageUrl" type="url" placeholder="https://..." /></div>
                 <div class="form-field"><label for="homepagePromoImageFile">Atau unggah gambar promo</label><input id="homepagePromoImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/avif" /><small>JPG, PNG, WebP, atau AVIF; maksimal 10 MB.</small></div>
                 <img class="spotlight-admin-preview" id="homepagePromoPreview" alt="Pratinjau gambar promo" hidden />
-                <p class="dashboard-note">Bagian ini mengatur materi promosi yang tampil. Perubahan harga atau aturan diskon tetap harus diatur pada mekanisme transaksi, bukan hanya lewat teks promo.</p>
+                <hr />
+                <div class="panel-heading"><p class="eyebrow">PROMO HARGA CHECKOUT</p><h2 id="campaignDiscountTitle">Kampanye diskon</h2></div>
+                <label class="active-toggle"><input id="campaignPromoActive" type="checkbox" /><span><strong>Aktifkan diskon kampanye</strong><small>Berjalan otomatis hanya di antara tanggal dan waktu mulai serta berakhir.</small></span></label>
+                <div class="form-field"><label for="campaignPromoDiscountPercent">Diskon kampanye (%)</label><input id="campaignPromoDiscountPercent" type="number" min="0" max="100" step="1" value="0" /><small>Isi 0 untuk menonaktifkan potongan harga tanpa menghapus materi promo.</small></div>
+                <div class="form-grid">
+                  <div class="form-field"><label for="campaignPromoStartsAt">Mulai diskon</label><input id="campaignPromoStartsAt" type="datetime-local" /></div>
+                  <div class="form-field"><label for="campaignPromoEndsAt">Berakhir diskon</label><input id="campaignPromoEndsAt" type="datetime-local" /></div>
+                </div>
+                <p class="dashboard-note">Diskon kampanye berlaku untuk subtotal seluruh produk dan dapat digabung dengan benefit member. Kampanye dihitung lebih dahulu, lalu diskon member dihitung dari sisa subtotal. Ongkir dan pengemasan tidak didiskon.</p>
+                <hr />
+                <div class="panel-heading"><p class="eyebrow">BENEFIT MEMBER</p><h2 id="memberBenefitSettingsTitle">Diskon pendaftaran</h2></div>
+                <label class="active-toggle"><input id="memberBenefitActive" type="checkbox" /><span><strong>Aktifkan benefit member</strong><small>Benefit dihitung sejak tanggal pendaftaran dan berhenti otomatis setelah masa berlaku habis atau lima pesanan berkuota terpakai.</small></span></label>
+                <div class="form-grid">
+                  <div class="form-field"><label for="memberBenefitDiscountPercent">Diskon member (%)</label><input id="memberBenefitDiscountPercent" type="number" min="0" max="100" step="1" value="5" /></div>
+                  <div class="form-field"><label for="memberBenefitDurationDays">Masa berlaku sejak daftar (hari)</label><input id="memberBenefitDurationDays" type="number" min="1" max="3650" step="1" value="7" /></div>
+                </div>
+                <p class="dashboard-note">Perubahan aturan berlaku untuk semua member dan dihitung dari waktu pendaftaran masing-masing. Kuota tetap maksimal lima pesanan; pesanan yang belum dibayar menahan kuota sementara.</p>
               </section>
             </div>
           </section>

@@ -35,7 +35,7 @@ Deno.serve(async (request) => {
       .select(`
         id, order_number, status, payment_status, payment_method,
         customer_name, customer_phone, address_line, province, city, district, postal_code, customer_note,
-        subtotal_amount, discount_amount, packaging_fee, shipping_fee,
+        subtotal_amount, campaign_discount_amount, discount_amount, packaging_fee, shipping_fee,
         shipping_provider, shipping_service, total_amount, created_at, paid_at
       `)
       .eq("checkout_token", checkoutToken)
@@ -97,6 +97,7 @@ Deno.serve(async (request) => {
         })),
         totals: {
           subtotal: Number(order.subtotal_amount),
+          campaignDiscount: Number(order.campaign_discount_amount ?? 0),
           discount: Number(order.discount_amount ?? 0),
           packaging: Number(order.packaging_fee),
           shipping: order.shipping_fee == null ? null : Number(order.shipping_fee),

@@ -76,7 +76,7 @@ function renderCart() {
     <p><span>Total pcs</span><strong>${items.reduce((sum, item) => sum + item.quantity, 0)} pcs</strong></p>
     <p class="cart-grand-total"><span>Total sementara</span><strong>${allPricesAvailable ? UrbannCart.formatRupiah(total) : "Lengkapi harga produk"}</strong></p>
     ${allPricesAvailable && stockCheck.ok
-      ? '<a class="btn btn-primary cart-checkout" href="checkout.html">Lanjut ke checkout</a>'
+      ? '<a class="btn btn-primary cart-checkout" href="checkout.html?source=cart">Lanjut ke checkout</a>'
       : `<button class="btn btn-primary cart-checkout" type="button" disabled>${allPricesAvailable ? "Periksa stok keranjang" : "Lengkapi harga produk"}</button>
         <p class="cart-stock-error">${window.urbannEscapeHtml(stockCheck.message)}</p>`}
     <p>Ongkir dan pembayaran akan dihitung setelah layanan terkait terhubung.</p>

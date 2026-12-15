@@ -8,10 +8,10 @@
     <title>Akun Pelanggan | Urbann Attier</title>
     <meta name="description" content="Daftar atau masuk ke akun pelanggan Urbann Attier." />
     <link rel="icon" type="image/x-icon" href="assets/Urban Attier.jpg" />
-    <link rel="stylesheet" href="akun.css?v=20261205-member-benefits" />
+    <link rel="stylesheet" href="akun.css?v=20261215-medal-celebration" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="akun.js?v=20261205-register-member-form" defer></script>
+    <script src="akun.js?v=20261215-member-benefits" defer></script>
   </head>
   <body class="account-body">
     <main class="account-shell">
@@ -34,8 +34,8 @@
             </div>
             <div class="member-benefits-list">
               <article class="member-benefit-item">
-                <span class="member-benefit-value">5% × 5</span>
-                <div><h3>Diskon member</h3><p>Diskon 5% untuk maksimal lima pesanan harga ecer yang memenuhi syarat. Potongan dihitung dari subtotal produk harga ecer, tidak termasuk ongkir dan pengemasan.</p></div>
+                <span class="member-benefit-value" id="memberBenefitValue">5% × 5</span>
+                <div><h3>Diskon member</h3><p id="memberBenefitDescription">Diskon berlaku untuk seluruh produk selama masa benefit sejak pendaftaran dan maksimal lima pesanan. Potongan dihitung dari subtotal produk, tidak termasuk ongkir dan pengemasan.</p><small id="memberBenefitExpiry" aria-live="polite"></small></div>
               </article>
               <article class="member-benefit-item">
                 <span class="member-benefit-value">Terlacak</span>
@@ -46,7 +46,7 @@
                 <div><h3>Kabar produk dan promo</h3><p>Terima informasi produk baru dan promo melalui email jika Anda menyetujuinya. Anda dapat berhenti kapan saja.</p></div>
               </article>
             </div>
-            <p class="member-benefits-note">Kuota diskon dihitung setelah pembayaran berhasil. Pesanan yang masih menunggu pembayaran dapat menahan kuota sementara.</p>
+            <p class="member-benefits-note">Promo kampanye yang sedang aktif dapat digabung. Diskon kampanye dihitung lebih dahulu, lalu diskon member dihitung dari subtotal produk yang tersisa. Kuota diskon dihitung setelah pembayaran berhasil; pesanan yang menunggu pembayaran dapat menahan kuota sementara.</p>
           </section>
 
           <form id="loginForm" class="account-form">
@@ -109,7 +109,7 @@
             <p class="member-status-email"><span>Email akun</span><strong id="profileEmail"></strong><span class="member-email-verified" id="profileEmailVerified">Terverifikasi</span></p>
             <p class="member-since" id="memberSince"></p>
             <div class="member-token-card"><div><span class="account-eyebrow">TOKEN DISKON TERSISA</span><strong id="discountTokensRemaining">—</strong><span>dari 5 token</span></div><div class="member-token-breakdown"><p><strong id="discountTokensUsed">0</strong> sudah terpakai</p><p><strong id="discountTokensReserved">0</strong> ditahan pesanan berjalan</p></div></div>
-            <p class="member-token-note">Satu token digunakan untuk satu pesanan yang memenuhi syarat diskon member 5%. Token yang ditahan akan kembali jika pesanan dibatalkan atau tidak dibayar.</p>
+            <p class="member-token-note">Satu token digunakan untuk satu pesanan yang memenuhi syarat diskon member. Token yang ditahan akan kembali jika pesanan dibatalkan atau tidak dibayar.</p>
           </section>
           <section class="account-profile-section" aria-labelledby="profileDetailsTitle">
             <h2 id="profileDetailsTitle">Informasi profil</h2>
@@ -151,7 +151,7 @@
     <dialog class="member-celebration" id="memberCelebration" aria-labelledby="celebrationTitle" aria-describedby="celebrationText">
       <div class="celebration-card">
         <div class="celebration-sparkles" aria-hidden="true"><span>✦</span><span>✧</span><span>✦</span><span>✧</span><span>✦</span></div>
-        <div class="celebration-check" aria-hidden="true">✓</div>
+        <div class="celebration-medal" aria-hidden="true"><span>✓</span></div>
         <p class="account-eyebrow">SELAMAT DATANG</p>
         <h2 id="celebrationTitle">Selamat, Anda telah menjadi member Urbann Attier!</h2>
         <p id="celebrationText">Akun Anda siap digunakan. Mari temukan koleksi yang sesuai untuk Anda.</p>

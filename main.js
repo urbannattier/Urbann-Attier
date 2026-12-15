@@ -20,7 +20,7 @@ const hamburger = document.querySelector(".hamburger-btn");
 const navLinks = document.querySelector(".nav-links");
 const navCategoryItem = document.querySelector(".nav-category-item");
 const navCategoryMenu = document.querySelector("#navCategoryMenu");
-let BIAYA_PENGEMASAN = 5000;
+let BIAYA_PENGEMASAN = 2000;
 let produk = [];
 let closeMobileNavigation = () => {};
 
@@ -79,7 +79,7 @@ let homepageSpotlightSettings = null;
 let catalogCategories = [];
 let activeProductCategoryId = "all";
 
-const spotlightSettingColumns = "homepage_launch_active, homepage_launch_title, homepage_launch_message, homepage_launch_image_url, homepage_launch_at, homepage_promo_active, homepage_promo_badge, homepage_promo_title, homepage_promo_description, homepage_promo_image_url, homepage_promo_cta_label, homepage_promo_cta_url, homepage_promo_starts_at, homepage_promo_ends_at";
+const spotlightSettingColumns = "homepage_launch_active, homepage_launch_title, homepage_launch_message, homepage_launch_image_url, homepage_launch_at, homepage_promo_active, homepage_promo_badge, homepage_promo_title, homepage_promo_description, homepage_promo_image_url, homepage_promo_cta_label, homepage_promo_cta_url, homepage_promo_starts_at, homepage_promo_ends_at, campaign_promo_active, campaign_promo_discount_percent, campaign_promo_starts_at, campaign_promo_ends_at";
 
 async function loadHomepageSpotlightSettings() {
   if (!publicSupabaseClient) return;
@@ -98,7 +98,7 @@ function spotlightDateLabel(value) {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short" }).format(date);
+  return new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(date);
 }
 
 function safeSpotlightLink(value, fallback = "#produk") {
@@ -270,7 +270,17 @@ function renderSpotlight() {
     if (isPromoVisible) {
       document.querySelector("#spotlightPromoBadge").textContent = settings.homepage_promo_badge || "PROMO";
       document.querySelector("#spotlightPromoTitle").textContent = settings.homepage_promo_title || "Penawaran istimewa untuk Anda";
-      document.querySelector("#spotlightPromoMessage").textContent = settings.homepage_promo_description || "Lihat informasi promo terbaru dari Urbann Attier.";
+      const campaignDiscountPercent = Number(settings.campaign_promo_discount_percent || 0);
+      const campaignStartsAt = settings.campaign_promo_starts_at ? new Date(settings.campaign_promo_starts_at).getTime() : null;
+      const campaignEndsAt = settings.campaign_promo_ends_at ? new Date(settings.campaign_promo_ends_at).getTime() : null;
+      const isCampaignDiscountActive = Boolean(settings.campaign_promo_active)
+        && campaignDiscountPercent > 0
+        && campaignStartsAt !== null && campaignStartsAt <= Date.now()
+        && campaignEndsAt !== null && campaignEndsAt > Date.now();
+      const promoDescription = settings.homepage_promo_description || "Lihat informasi promo terbaru dari Urbann Attier.";
+      document.querySelector("#spotlightPromoMessage").textContent = isCampaignDiscountActive
+        ? `${promoDescription} Diskon checkout ${campaignDiscountPercent}% sampai ${spotlightDateLabel(settings.campaign_promo_ends_at)}.`
+        : promoDescription;
       const promoDate = document.querySelector("#spotlightPromoDate");
       promoDate.textContent = startsAt || endsAt
         ? `${startsAt ? `Mulai ${spotlightDateLabel(settings.homepage_promo_starts_at)}` : ""}${startsAt && endsAt ? " · " : ""}${endsAt ? `Berakhir ${spotlightDateLabel(settings.homepage_promo_ends_at)}` : ""}`
@@ -423,7 +433,7 @@ async function loadCatalog() {
   renderProductCategoryFilters();
   renderNavbarCategories();
   const products = productsResult.data || [];
-  BIAYA_PENGEMASAN = settingsResult.data?.packaging_fee ?? 5000;
+  BIAYA_PENGEMASAN = settingsResult.data?.packaging_fee ?? 2000;
   window.urbannPackagingFee = BIAYA_PENGEMASAN;
   if (!products.length) return [];
 

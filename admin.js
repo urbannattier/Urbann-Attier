@@ -457,7 +457,7 @@ async function sendPromoCampaign() {
   }
 }
 
-const homepageContentColumns = "homepage_launch_active, homepage_launch_title, homepage_launch_message, homepage_launch_image_url, homepage_launch_at, homepage_promo_active, homepage_promo_badge, homepage_promo_title, homepage_promo_description, homepage_promo_image_url, homepage_promo_cta_label, homepage_promo_cta_url, homepage_promo_starts_at, homepage_promo_ends_at";
+const homepageContentColumns = "homepage_launch_active, homepage_launch_title, homepage_launch_message, homepage_launch_image_url, homepage_launch_at, homepage_promo_active, homepage_promo_badge, homepage_promo_title, homepage_promo_description, homepage_promo_image_url, homepage_promo_cta_label, homepage_promo_cta_url, homepage_promo_starts_at, homepage_promo_ends_at, campaign_promo_active, campaign_promo_discount_percent, campaign_promo_starts_at, campaign_promo_ends_at, member_benefit_active, member_benefit_discount_percent, member_benefit_duration_days";
 
 function toDateTimeLocal(value) {
   if (!value) return "";
@@ -594,6 +594,13 @@ async function loadHomepageContent() {
   $("#homepagePromoDescription").value = settings.homepage_promo_description || "";
   $("#homepagePromoStartsAt").value = toDateTimeLocal(settings.homepage_promo_starts_at);
   $("#homepagePromoEndsAt").value = toDateTimeLocal(settings.homepage_promo_ends_at);
+  $("#campaignPromoActive").checked = Boolean(settings.campaign_promo_active);
+  $("#campaignPromoDiscountPercent").value = String(settings.campaign_promo_discount_percent ?? 0);
+  $("#campaignPromoStartsAt").value = toDateTimeLocal(settings.campaign_promo_starts_at);
+  $("#campaignPromoEndsAt").value = toDateTimeLocal(settings.campaign_promo_ends_at);
+  $("#memberBenefitActive").checked = settings.member_benefit_active !== false;
+  $("#memberBenefitDiscountPercent").value = String(settings.member_benefit_discount_percent ?? 5);
+  $("#memberBenefitDurationDays").value = String(settings.member_benefit_duration_days ?? 7);
   $("#homepagePromoCtaLabel").value = settings.homepage_promo_cta_label || "Lihat promo";
   setPromoDestination(settings.homepage_promo_cta_url || "#produk");
   $("#homepagePromoImageUrl").value = settings.homepage_promo_image_url || "";
@@ -630,7 +637,18 @@ async function saveHomepageContent() {
     const launchDate = fromDateTimeLocal($("#homepageLaunchAt").value);
     const promoStarts = fromDateTimeLocal($("#homepagePromoStartsAt").value);
     const promoEnds = fromDateTimeLocal($("#homepagePromoEndsAt").value);
+    const campaignPromoActive = $("#campaignPromoActive").checked;
+    const campaignPromoDiscountPercent = Number($("#campaignPromoDiscountPercent").value);
+    const campaignPromoStartsAt = fromDateTimeLocal($("#campaignPromoStartsAt").value);
+    const campaignPromoEndsAt = fromDateTimeLocal($("#campaignPromoEndsAt").value);
+    const memberBenefitDiscountPercent = Number($("#memberBenefitDiscountPercent").value);
+    const memberBenefitDurationDays = Number($("#memberBenefitDurationDays").value);
     if (promoStarts && promoEnds && new Date(promoEnds) <= new Date(promoStarts)) throw new Error("Tanggal berakhir harus setelah tanggal mulai promo.");
+    if (!Number.isInteger(campaignPromoDiscountPercent) || campaignPromoDiscountPercent < 0 || campaignPromoDiscountPercent > 100) throw new Error("Diskon kampanye harus berupa bilangan bulat dari 0 sampai 100%.");
+    if (campaignPromoActive && campaignPromoDiscountPercent > 0 && (!campaignPromoStartsAt || !campaignPromoEndsAt)) throw new Error("Isi tanggal mulai dan berakhir untuk kampanye diskon yang aktif.");
+    if (campaignPromoStartsAt && campaignPromoEndsAt && new Date(campaignPromoEndsAt) <= new Date(campaignPromoStartsAt)) throw new Error("Tanggal berakhir diskon kampanye harus setelah tanggal mulai.");
+    if (!Number.isInteger(memberBenefitDiscountPercent) || memberBenefitDiscountPercent < 0 || memberBenefitDiscountPercent > 100) throw new Error("Diskon member harus berupa bilangan bulat dari 0 sampai 100%.");
+    if (!Number.isInteger(memberBenefitDurationDays) || memberBenefitDurationDays < 1 || memberBenefitDurationDays > 3650) throw new Error("Masa berlaku benefit member harus 1 sampai 3650 hari.");
     if (launchActive && (!launchTitle || !launchMessage)) throw new Error("Isi nama dan pesan teaser sebelum menampilkannya.");
     if (promoActive && (!promoTitle || !promoDescription)) throw new Error("Isi judul dan keterangan promo sebelum menampilkannya.");
 
@@ -664,6 +682,13 @@ async function saveHomepageContent() {
       homepage_promo_cta_url: getPromoDestinationUrl(),
       homepage_promo_starts_at: promoStarts,
       homepage_promo_ends_at: promoEnds,
+      campaign_promo_active: campaignPromoActive,
+      campaign_promo_discount_percent: campaignPromoDiscountPercent,
+      campaign_promo_starts_at: campaignPromoStartsAt,
+      campaign_promo_ends_at: campaignPromoEndsAt,
+      member_benefit_active: $("#memberBenefitActive").checked,
+      member_benefit_discount_percent: memberBenefitDiscountPercent,
+      member_benefit_duration_days: memberBenefitDurationDays,
     };
     const { error } = await supabaseClient.from("store_public_settings").update(payload).eq("id", 1);
     if (error) throw error;
@@ -688,14 +713,14 @@ async function saveHomepageContent() {
     state.spotlightFiles = { launch: null, promo: null };
     $("#homepageLaunchImageFile").value = "";
     $("#homepagePromoImageFile").value = "";
-    setStatus("#homepageContentStatus", `Sorotan dan promo berhasil disimpan. Muat ulang halaman utama untuk melihat perubahan.${cleanupNote}`);
+    setStatus("#homepageContentStatus", `Sorotan, promo, dan benefit member berhasil disimpan. Aturan harga baru berlaku pada checkout berikutnya.${cleanupNote}`);
   } catch (error) {
     if (newlyUploaded.length) await supabaseClient.storage.from("product-images").remove(newlyUploaded);
     setStatus("#homepageContentStatus", `Konten belum tersimpan: ${error.message}`, true);
   } finally {
     state.spotlightBusy = false;
     button.disabled = false;
-    button.textContent = "Simpan konten";
+    button.textContent = "Simpan pengaturan";
   }
 }
 
@@ -1022,7 +1047,7 @@ function orderStatusClass(status) {
 async function loadOrders() {
   setStatus("#ordersStatus", "Memuat pesanan…");
   const { data, error } = await supabaseClient.from("orders")
-    .select("id, order_number, customer_id, customer_name, customer_phone, customer_email, customer_invoice_token, address_line, province, city, district, postal_code, customer_note, status, payment_status, payment_method, shipping_status, delivered_at, return_requested_at, shipping_provider, shipping_service, tracking_number, tracking_last_status, tracking_last_event, tracking_checked_at, tracking_error, tracking_delivered_at, tracking_pod_receiver, tracking_pod_at, customer_received_at, whatsapp_notifications_opt_in, subtotal_amount, discount_base_amount, discount_amount, discount_percent, discount_order_number, discount_tokens_remaining, packaging_fee, shipping_fee, total_amount, confirmed_at, confirmed_by_email, paid_at, paid_confirmed_by_email, created_at, updated_at, confirmed_by, paid_confirmed_by")
+    .select("id, order_number, customer_id, customer_name, customer_phone, customer_email, customer_invoice_token, address_line, province, city, district, postal_code, customer_note, status, payment_status, payment_method, shipping_status, delivered_at, return_requested_at, shipping_provider, shipping_service, tracking_number, tracking_last_status, tracking_last_event, tracking_checked_at, tracking_error, tracking_delivered_at, tracking_pod_receiver, tracking_pod_at, customer_received_at, whatsapp_notifications_opt_in, subtotal_amount, campaign_discount_amount, campaign_discount_percent, discount_base_amount, discount_amount, discount_percent, discount_order_number, discount_tokens_remaining, packaging_fee, shipping_fee, total_amount, confirmed_at, confirmed_by_email, paid_at, paid_confirmed_by_email, created_at, updated_at, confirmed_by, paid_confirmed_by")
     .order("created_at", { ascending: false }).limit(100);
   if (error) {
     setStatus("#ordersStatus", `Pesanan gagal dimuat: ${error.message}`, true);
@@ -1120,7 +1145,7 @@ async function openOrderEditor(orderId) {
     <td><strong>${escapeHtml(item.product_name)}</strong><small>${escapeHtml(item.color_name)} · ${escapeHtml(item.size_name)} · ${escapeHtml(item.pricing_tier)}</small></td>
     <td>${Number(item.quantity)} pcs</td><td>${formatRupiah(item.unit_price)}</td><td>${formatRupiah(item.line_total)}</td>
   </tr>`).join("") : '<tr><td colspan="4">Rincian produk tidak tersedia.</td></tr>';
-  $("#orderMoneySummary").innerHTML = `<span>Produk ${formatRupiah(order.subtotal_amount)}${Number(order.discount_amount) > 0 ? ` − diskon member ${formatRupiah(order.discount_amount)}` : ""} + pengemasan ${formatRupiah(order.packaging_fee)} + ongkir ${order.shipping_fee == null ? "belum diisi" : formatRupiah(order.shipping_fee)}</span><strong>Total ${formatRupiah(order.total_amount)}</strong>`;
+  $("#orderMoneySummary").innerHTML = `<span>Produk ${formatRupiah(order.subtotal_amount)}${Number(order.campaign_discount_amount) > 0 ? ` − promo ${formatRupiah(order.campaign_discount_amount)}` : ""}${Number(order.discount_amount) > 0 ? ` − member ${formatRupiah(order.discount_amount)}` : ""} + pengemasan ${formatRupiah(order.packaging_fee)} + ongkir ${order.shipping_fee == null ? "belum diisi" : formatRupiah(order.shipping_fee)}</span><strong>Total ${formatRupiah(order.total_amount)}</strong>`;
   $("#orderStatusSelect").value = order.status === "paid" ? "processing" : order.status;
   const completedOption = $("#orderStatusSelect").querySelector('option[value="completed"]');
   completedOption.disabled = order.status !== "completed";
@@ -1167,8 +1192,11 @@ function printOrderInvoice() {
   const shipping = order.shipping_fee == null ? "Belum ditentukan" : formatRupiah(order.shipping_fee);
   const totalLabel = order.shipping_fee == null ? "Total sementara" : "Total tagihan";
   const carrier = [order.shipping_provider, order.shipping_service].filter(Boolean).map(escapeHtml).join(" · ") || "Belum ditentukan";
+  const campaignDiscountRow = Number(order.campaign_discount_amount) > 0
+    ? `<div><span>Diskon kampanye ${Number(order.campaign_discount_percent) || 0}%</span><strong>−${formatRupiah(order.campaign_discount_amount)}</strong></div>`
+    : "";
   const memberDiscountRow = order.customer_id
-    ? `<div><span>Diskon member${Number(order.discount_percent) ? ` ${Number(order.discount_percent)}% dari harga ecer ${formatRupiah(order.discount_base_amount)}` : ""}</span><strong>${Number(order.discount_amount) > 0 ? `−${formatRupiah(order.discount_amount)}` : "Tidak berlaku"}</strong></div>`
+    ? `<div><span>Diskon member${Number(order.discount_percent) ? ` ${Number(order.discount_percent)}% dari subtotal ${formatRupiah(order.discount_base_amount)}` : ""}</span><strong>${Number(order.discount_amount) > 0 ? `−${formatRupiah(order.discount_amount)}` : "Tidak berlaku"}</strong></div>`
     : "";
   const remainingTokensNote = order.customer_id
     ? `<div><span>Sisa token diskon setelah pesanan</span><strong>${order.discount_tokens_remaining == null ? "—" : `${Number(order.discount_tokens_remaining)} dari 5 pesanan`}</strong></div>`
@@ -1181,7 +1209,7 @@ function printOrderInvoice() {
     </header>
     <section class="invoice-customer"><h2>Informasi pelanggan</h2><strong>${escapeHtml(order.customer_name)}</strong><span>${escapeHtml(order.customer_phone)}${order.customer_email ? ` · ${escapeHtml(order.customer_email)}` : ""}</span><span>${address || "Alamat belum tersedia"}</span>${order.customer_note ? `<small>Catatan: ${escapeHtml(order.customer_note)}</small>` : ""}</section>
     <table class="invoice-items"><thead><tr><th>Produk</th><th>Qty</th><th>Jumlah</th></tr></thead><tbody>${itemRows}</tbody></table>
-    <section class="invoice-totals"><div><span>Subtotal produk</span><strong>${formatRupiah(order.subtotal_amount)}</strong></div>${memberDiscountRow}${remainingTokensNote}<div><span>Biaya pengemasan</span><strong>${formatRupiah(order.packaging_fee)}</strong></div><div><span>Ongkos kirim</span><strong>${shipping}</strong></div><div class="invoice-grand-total"><span>${totalLabel}</span><strong>${formatRupiah(order.total_amount)}</strong></div></section>
+    <section class="invoice-totals"><div><span>Subtotal produk</span><strong>${formatRupiah(order.subtotal_amount)}</strong></div>${campaignDiscountRow}${memberDiscountRow}${remainingTokensNote}<div><span>Biaya pengemasan</span><strong>${formatRupiah(order.packaging_fee)}</strong></div><div><span>Ongkos kirim</span><strong>${shipping}</strong></div><div class="invoice-grand-total"><span>${totalLabel}</span><strong>${formatRupiah(order.total_amount)}</strong></div></section>
     <section class="invoice-status"><div><span>Status pembayaran</span><strong>${escapeHtml(paymentStatusLabel(order.payment_status, order.payment_method))}</strong></div><div><span>Tahap pesanan</span><strong>${escapeHtml(orderStatusLabel(order.status))}</strong></div><div><span>Ekspedisi / layanan</span><strong>${carrier}</strong></div><div><span>Nomor resi</span><strong>${escapeHtml(order.tracking_number || "Belum tersedia")}</strong></div></section>
     <footer class="invoice-footer"><strong>Terima kasih telah berbelanja di Urbann Attier.</strong><span>Invoice ini merupakan bukti rincian pesanan.</span></footer>`;
 

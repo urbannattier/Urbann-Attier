@@ -391,34 +391,54 @@ function pasangEventDetail() {
   jumlahPembelian.addEventListener("change", perbaruiRingkasanPembelian);
   detailContainer.querySelector("#btnTambahKeranjang").addEventListener("click", tambahKeKeranjang);
   detailContainer.querySelector("#btnCheckoutSekarang").addEventListener("click", async () => {
-    if (!tambahKeKeranjang()) return;
-    await pelacakanTambahKeranjangTerakhir;
-    window.location.href = "/checkout.html";
+    const pilihan = buatPilihanPembelian();
+    if (!pilihan.ok) {
+      detailContainer.querySelector("#cartActionStatus").textContent = pilihan.message;
+      return;
+    }
+    const hasil = UrbannCart.setDirectCheckoutItems([pilihan.item]);
+    detailContainer.querySelector("#cartActionStatus").textContent = hasil.message;
+    if (!hasil.ok) return;
+    try {
+      sessionStorage.setItem("urbann-attier-checkout-source", "direct");
+    } catch {
+      detailContainer.querySelector("#cartActionStatus").textContent = "Sesi checkout tidak dapat disimpan. Periksa pengaturan browser lalu coba lagi.";
+      return;
+    }
+    window.location.href = "/checkout.html?source=direct";
   });
   perbaruiRingkasanPembelian();
   UrbannCart.updateBadges();
 }
 
 function tambahKeKeranjang() {
-  if (!ukuranAktif) {
-    detailContainer.querySelector("#cartActionStatus").textContent = "Pilih ukuran terlebih dahulu.";
+  const pilihan = buatPilihanPembelian();
+  if (!pilihan.ok) {
+    detailContainer.querySelector("#cartActionStatus").textContent = pilihan.message;
     return false;
   }
-
-  const jenis = detailContainer.querySelector("#jenisPembelian").value;
-  const jumlah = Number.parseInt(detailContainer.querySelector("#jumlahPembelian").value, 10);
-  const hasil = UrbannCart.add({
-    productId: produkAktif.id,
-    mode: jenis,
-    color: warnaAktif.nama,
-    size: ukuranAktif,
-    quantity: jumlah,
-  });
+  const hasil = UrbannCart.add(pilihan.item);
   pelacakanTambahKeranjangTerakhir = hasil.analyticsTracking || Promise.resolve(false);
 
   detailContainer.querySelector("#cartActionStatus").textContent = hasil.message;
   UrbannCart.updateBadges();
   return hasil.ok;
+}
+
+function buatPilihanPembelian() {
+  if (!ukuranAktif) return { ok: false, message: "Pilih ukuran terlebih dahulu." };
+  if (!produkAktif || !warnaAktif) return { ok: false, message: "Produk atau warna belum tersedia. Muat ulang halaman lalu coba lagi." };
+
+  return {
+    ok: true,
+    item: {
+      productId: produkAktif.id,
+      mode: detailContainer.querySelector("#jenisPembelian").value,
+      color: warnaAktif.nama,
+      size: ukuranAktif,
+      quantity: Number.parseInt(detailContainer.querySelector("#jumlahPembelian").value, 10),
+    },
+  };
 }
 
 function hitungJumlahSatuSeri(jenis) {
