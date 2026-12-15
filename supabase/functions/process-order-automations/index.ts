@@ -1,5 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+type ServiceClient = ReturnType<typeof createClient<any>>;
+
 const TRACKING_INTERVAL_MS = 30 * 60 * 1000;
 const MAX_MESSAGE_ATTEMPTS = 8;
 
@@ -142,7 +144,7 @@ async function sendWhatsAppMessage(event: Record<string, unknown>, order: Record
   return String(providerMessageId);
 }
 
-async function trackShipment(order: Record<string, unknown>, client: ReturnType<typeof createClient>) {
+async function trackShipment(order: Record<string, unknown>, client: ServiceClient) {
   const apiKey = Deno.env.get("RAJAONGKIR_API_KEY");
   if (!apiKey) throw new Error("RAJAONGKIR_API_KEY belum dikonfigurasi.");
   const code = courierCode(order.shipping_provider);

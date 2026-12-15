@@ -1,9 +1,3 @@
-[functions.create-midtrans-payment]
-verify_jwt = false
-
-[functions.midtrans-notification]
-verify_jwt = false
-
 [functions.create-doku-payment]
 verify_jwt = false
 

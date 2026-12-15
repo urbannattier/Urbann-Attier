@@ -72,8 +72,8 @@
       </section>
 
       <div id="checkoutEmpty" class="checkout-empty" hidden>
-        <h2>Keranjang masih kosong</h2>
-        <p>Tambahkan produk terlebih dahulu untuk melanjutkan checkout.</p>
+        <h2 id="checkoutEmptyTitle">Keranjang masih kosong</h2>
+        <p id="checkoutEmptyMessage">Tambahkan produk terlebih dahulu untuk melanjutkan checkout.</p>
         <a class="btn btn-primary" href="index.html#produk">Lihat koleksi</a>
       </div>
 
@@ -82,7 +82,7 @@
           <section class="checkout-card motion-reveal" aria-labelledby="checkoutProductsTitle">
             <div class="checkout-card-heading"><span class="checkout-number">1</span><div><h2 id="checkoutProductsTitle">Pesanan Anda</h2><p>Pastikan warna, ukuran, dan jumlah sudah sesuai.</p></div></div>
             <div id="checkoutProducts" class="checkout-products"></div>
-            <a class="checkout-edit-link" href="keranjang.html">Ubah keranjang</a>
+            <a class="checkout-edit-link" id="checkoutEditLink" href="keranjang.html">Ubah keranjang</a>
           </section>
 
           <section class="checkout-card motion-reveal" aria-labelledby="recipientTitle">
@@ -127,12 +127,13 @@
         <aside class="checkout-summary motion-reveal" aria-labelledby="checkoutSummaryTitle">
           <h2 id="checkoutSummaryTitle">Ringkasan pembayaran</h2>
           <div id="checkoutTotals"></div>
+          <p class="checkout-total-row" id="checkoutCampaignDiscountRow" hidden><span id="checkoutCampaignDiscountLabel">Diskon kampanye</span><strong id="checkoutCampaignDiscountAmount">-</strong></p>
           <p class="checkout-total-row" id="checkoutDiscountRow" hidden><span id="checkoutDiscountLabel">Diskon member</span><strong id="checkoutDiscountAmount">-</strong></p>
           <p class="checkout-total-row" id="checkoutDiscountTokensRow" hidden><span>Sisa kuota diskon</span><strong id="checkoutDiscountTokens">-</strong></p>
           <p class="checkout-total-row"><span>Biaya pengemasan</span><strong id="checkoutPackagingFee">Akan dikonfirmasi admin</strong></p>
           <p class="checkout-total-row"><span>Ongkos kirim</span><strong id="checkoutShippingFee">Pilih layanan</strong></p>
           <p class="checkout-grand-total"><span>Total sementara<br><small>termasuk ongkir perkiraan</small></span><strong id="checkoutGrandTotal">-</strong></p>
-          <p class="checkout-summary-note" id="checkoutMemberNote">Diskon 5% berlaku untuk maksimal lima pesanan harga ecer yang berhasil dibayar. <a href="akun.html?mode=login&amp;return=checkout">Masuk atau daftar</a> untuk mendapatkan diskon member.</p>
+          <p class="checkout-summary-note" id="checkoutMemberNote">Perkiraan ini belum memasukkan diskon member atau kampanye. Server akan memverifikasi potongan sebelum pembayaran. <a href="akun.html?mode=login&amp;return=checkout">Masuk atau daftar</a> untuk mendapatkan benefit member.</p>
           <button class="btn btn-primary checkout-submit" id="checkoutPaymentButton" type="submit" form="recipientForm" disabled>Memuat pesanan…</button>
           <p class="checkout-summary-note checkout-payment-retry-hint" id="checkoutPaymentRetryHint">Pilih metode pembayaran yang tersedia di halaman DOKU. Status pesanan akan diperbarui otomatis setelah pembayaran terkonfirmasi.</p>
           <p class="checkout-action-status" id="checkoutActionStatus" role="status" aria-live="polite"></p>
@@ -146,9 +147,9 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="main.js"></script>
-    <script src="cart-store.js"></script>
-    <script src="checkout.js?v=20261208-parallel-checkout-analytics"></script>
+    <script src="main.js?v=20261215-member-benefits"></script>
+    <script src="cart-store.js?v=20261215-direct-checkout"></script>
+    <script src="checkout.js?v=20261215-member-benefits"></script>
   <footer class="contact-footer">
   <p>Butuh bantuan?</p>
   <a href="https://wa.me/6282318500057" target="_blank" rel="noopener noreferrer">WhatsApp Admin · 62823 1850 0057</a>

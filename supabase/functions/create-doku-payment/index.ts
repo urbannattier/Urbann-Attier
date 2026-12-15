@@ -167,6 +167,7 @@ async function requestDokuCheckout(
 
   const discountAmount = Number(order.discount_amount ?? 0);
   const discountBaseAmount = Number(order.discount_base_amount ?? 0);
+  const campaignDiscountAmount = Number(order.campaign_discount_amount ?? 0);
   const merchandiseTotal = (items ?? []).reduce((sum, item) => {
     const lineTotal = Number(item.line_total);
     const unitPrice = Number(item.unit_price);
@@ -182,8 +183,10 @@ async function requestDokuCheckout(
   const packagingFee = Number(order.packaging_fee ?? 0);
   const shippingFee = Number(order.shipping_fee ?? 0);
   if (!Number.isSafeInteger(amount) || amount < 1
+    || !Number.isSafeInteger(campaignDiscountAmount) || campaignDiscountAmount < 0 || campaignDiscountAmount > merchandiseTotal
     || (discountAmount > 0 && discountBaseAmount <= 0)
-    || merchandiseTotal - discountAmount + packagingFee + shippingFee !== amount) {
+    || (discountAmount > 0 && discountBaseAmount !== merchandiseTotal - campaignDiscountAmount)
+    || merchandiseTotal - campaignDiscountAmount - discountAmount + packagingFee + shippingFee !== amount) {
     throw new Error("Rincian pembayaran dan total pesanan tidak sesuai. Hubungi admin.");
   }
 
@@ -362,7 +365,7 @@ Deno.serve(async (request) => {
 
     const { data: order, error: orderError } = await client
       .from("orders")
-      .select("id,order_number,customer_name,customer_phone,address_line,city,postal_code,packaging_fee,shipping_fee,shipping_provider,total_amount,discount_amount,discount_base_amount,discount_percent,discount_order_number,discount_tokens_remaining,status,payment_status")
+      .select("id,order_number,customer_name,customer_phone,address_line,city,postal_code,packaging_fee,shipping_fee,shipping_provider,total_amount,campaign_discount_amount,campaign_discount_percent,discount_amount,discount_base_amount,discount_percent,discount_order_number,discount_tokens_remaining,status,payment_status")
       .eq("id", result.order_id)
       .single();
     if (orderError) throw orderError;
@@ -376,6 +379,8 @@ Deno.serve(async (request) => {
       packaging_fee: Number(order.packaging_fee),
       shipping_fee: Number(order.shipping_fee),
       shipping_provider: order.shipping_provider,
+      campaign_discount_amount: Number(order.campaign_discount_amount ?? 0),
+      campaign_discount_percent: Number(order.campaign_discount_percent ?? 0),
       discount_amount: Number(order.discount_amount ?? 0),
       discount_base_amount: Number(order.discount_base_amount ?? 0),
       discount_tokens_remaining: order.discount_tokens_remaining == null ? null : Number(order.discount_tokens_remaining),
@@ -407,6 +412,8 @@ Deno.serve(async (request) => {
       paymentUrl,
       amount: preparedOrder.amount,
       formattedAmount: new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(preparedOrder.amount)),
+      campaignDiscountAmount: Number(order.campaign_discount_amount ?? 0),
+      campaignDiscountPercent: Number(order.campaign_discount_percent ?? 0),
       discountAmount: Number(order.discount_amount ?? 0),
       discountPercent: Number(order.discount_percent ?? 0),
       discountOrderNumber: order.discount_order_number == null ? null : Number(order.discount_order_number),

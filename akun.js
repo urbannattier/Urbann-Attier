@@ -32,7 +32,11 @@ document.querySelectorAll("[data-password-toggle]").forEach((toggle) => {
 });
 
 function showMemberCelebration() {
-  if (memberCelebration && !memberCelebration.open) memberCelebration.showModal();
+  if (!memberCelebration || memberCelebration.open) return;
+  memberCelebration.classList.remove("is-playing");
+  void memberCelebration.offsetWidth;
+  memberCelebration.classList.add("is-playing");
+  memberCelebration.showModal();
 }
 
 function setStatus(element, message = "", isError = false) {
@@ -127,6 +131,29 @@ async function loadCustomerProfile(session) {
   document.getElementById("discountTokensRemaining").textContent = Number(summary.discount_tokens_remaining ?? 5).toLocaleString("id-ID");
   document.getElementById("discountTokensUsed").textContent = Number(summary.discount_tokens_used || 0).toLocaleString("id-ID");
   document.getElementById("discountTokensReserved").textContent = Number(summary.discount_tokens_reserved || 0).toLocaleString("id-ID");
+  const benefitPercent = Number(summary.member_benefit_percent ?? 5);
+  const benefitDuration = Number(summary.member_benefit_duration_days ?? 7);
+  const benefitTokensRemaining = Number(summary.discount_tokens_remaining ?? 5);
+  const benefitTimeValid = summary.member_benefit_valid === true;
+  const benefitAvailable = benefitTimeValid && benefitTokensRemaining > 0;
+  document.getElementById("memberBenefitValue").textContent = !summary.member_benefit_enabled || benefitPercent <= 0
+    ? "Nonaktif"
+    : !benefitTimeValid ? "Berakhir" : benefitAvailable ? `${benefitPercent}% · ${benefitTokensRemaining} kuota` : "Kuota habis";
+  document.getElementById("memberBenefitDescription").textContent = !summary.member_benefit_enabled || benefitPercent <= 0
+    ? "Benefit diskon member sedang dinonaktifkan oleh admin."
+    : benefitAvailable
+      ? `Diskon ${benefitPercent}% berlaku untuk seluruh produk selama ${benefitDuration} hari sejak pendaftaran dan maksimal lima pesanan. Potongan dihitung dari subtotal produk, tidak termasuk ongkir dan pengemasan.`
+      : benefitTimeValid
+        ? "Lima kuota benefit sudah digunakan atau sedang ditahan oleh pesanan yang belum dibayar. Kuota akan kembali jika pesanan tersebut dibatalkan atau tidak dibayar."
+      : "Masa benefit diskon ini telah berakhir. Pesanan berikutnya menggunakan harga normal kecuali ada promo kampanye yang aktif.";
+  const benefitExpiry = summary.member_benefit_expires_at ? new Date(summary.member_benefit_expires_at) : null;
+  document.getElementById("memberBenefitExpiry").textContent = benefitExpiry && !Number.isNaN(benefitExpiry.getTime())
+    ? !summary.member_benefit_enabled
+      ? "Benefit diskon sedang dinonaktifkan admin."
+      : benefitTimeValid
+        ? `Benefit berakhir ${new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(benefitExpiry)}.`
+        : "Masa benefit diskon ini telah berakhir."
+    : "";
   setStatus(profileStatus);
 }
 

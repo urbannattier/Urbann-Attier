@@ -32,8 +32,24 @@ const checkoutProjectRef = window.URBANN_SUPABASE_CONFIG?.url?.match(/^https:\/\
 const checkoutTokenStorageKey = `urbann-attier-checkout-token-v1:${checkoutProjectRef}`;
 const checkoutFingerprintStorageKey = `urbann-attier-checkout-fingerprint-v1:${checkoutProjectRef}`;
 const dokuPaymentStatusTokenStorageKey = `urbann-attier-doku-status-token-v1:${checkoutProjectRef}`;
+const checkoutSourceStorageKey = "urbann-attier-checkout-source";
+const dokuCheckoutContextStoragePrefix = `urbann-attier-doku-checkout-context-v1:${checkoutProjectRef}:`;
 const SHIPPING_WEIGHT_PER_PIECE_GRAMS = 500;
 const isDokuPaymentReturn = new URLSearchParams(window.location.search).get("payment_return") === "doku";
+const requestedCheckoutSource = new URLSearchParams(window.location.search).get("source");
+let checkoutSource = requestedCheckoutSource === "direct" || requestedCheckoutSource === "cart"
+  ? requestedCheckoutSource
+  : "cart";
+if (!isDokuPaymentReturn && requestedCheckoutSource !== "direct" && requestedCheckoutSource !== "cart") {
+  try {
+    checkoutSource = sessionStorage.getItem(checkoutSourceStorageKey) === "direct" ? "direct" : "cart";
+  } catch {
+    checkoutSource = "cart";
+  }
+}
+if (!isDokuPaymentReturn) {
+  try { sessionStorage.setItem(checkoutSourceStorageKey, checkoutSource); } catch { /* Checkout still works from the explicit URL source. */ }
+}
 
 let selectedDestination = null;
 let availableShippingRates = [];
@@ -46,12 +62,66 @@ let checkoutMemberSession = null;
 let paymentRetryAvailable = false;
 let serverPaymentSummary = null;
 let beginCheckoutSent = false;
+let activeDokuCheckoutContext = null;
+
+function getCheckoutItems() {
+  return checkoutSource === "direct"
+    ? UrbannCart.getDirectCheckoutItems()
+    : UrbannCart.getItems();
+}
+
+function saveDokuCheckoutContext(checkoutToken, items) {
+  const storageKey = `${dokuCheckoutContextStoragePrefix}${checkoutToken}`;
+  const context = JSON.stringify({
+    checkoutToken,
+    source: checkoutSource,
+    items,
+  });
+  let saved = false;
+  try {
+    sessionStorage.setItem(storageKey, context);
+    saved = true;
+  } catch { /* Try persistent storage for the DOKU return. */ }
+  try {
+    localStorage.setItem(storageKey, context);
+    saved = true;
+  } catch { /* Session storage remains sufficient for same-tab returns. */ }
+  return saved;
+}
+
+function readDokuCheckoutContext(checkoutToken) {
+  const storageKey = `${dokuCheckoutContextStoragePrefix}${checkoutToken}`;
+  for (const getStorage of [() => sessionStorage, () => localStorage]) {
+    try {
+      const storage = getStorage();
+      const context = JSON.parse(storage.getItem(storageKey) || "null");
+      if (context?.checkoutToken === checkoutToken && ["cart", "direct"].includes(context.source)) return context;
+    } catch {
+      // Try the other available storage location.
+    }
+  }
+  return null;
+}
+
+function clearDokuCheckoutContext(checkoutToken) {
+  if (!checkoutToken) return;
+  const storageKey = `${dokuCheckoutContextStoragePrefix}${checkoutToken}`;
+  for (const getStorage of [() => sessionStorage, () => localStorage]) {
+    try {
+      const storage = getStorage();
+      const context = JSON.parse(storage.getItem(storageKey) || "null");
+      if (context?.checkoutToken === checkoutToken) storage.removeItem(storageKey);
+    } catch {
+      // Ignore unavailable or malformed browser storage.
+    }
+  }
+}
 
 function escapeCheckoutHtml(value) {
   return window.urbannEscapeHtml(String(value ?? ""));
 }
 
-function getItemsWeight(items = UrbannCart.getItems()) {
+function getItemsWeight(items = getCheckoutItems()) {
   return items.reduce((sum, item) => {
     const product = UrbannCart.findProduct(item.productId);
     const weight = Number(product?.shippingWeightGrams) || SHIPPING_WEIGHT_PER_PIECE_GRAMS;
@@ -60,7 +130,7 @@ function getItemsWeight(items = UrbannCart.getItems()) {
 }
 
 function getCheckoutPayloadSnapshot() {
-  const items = UrbannCart.getItems();
+  const items = getCheckoutItems();
   const recipient = recipientForm ? new FormData(recipientForm) : new FormData();
   const customer = {
     name: String(recipient.get("name") || "").trim(),
@@ -83,15 +153,21 @@ function getCheckoutPayloadSnapshot() {
   return { customer, items: cartSnapshot };
 }
 
-function getCheckoutFingerprint() {
-  return JSON.stringify({ ...getCheckoutPayloadSnapshot(), memberId: checkoutMemberSession?.user?.id || null });
-}
-
 function hasMatchingCheckoutToken() {
   if (!checkoutAuthReady) return false;
   const token = sessionStorage.getItem(checkoutTokenStorageKey);
   const savedFingerprint = sessionStorage.getItem(checkoutFingerprintStorageKey);
-  return Boolean(token && savedFingerprint && savedFingerprint === getCheckoutFingerprint());
+  if (!token || !savedFingerprint) return false;
+  try {
+    const saved = JSON.parse(savedFingerprint);
+    const current = getCheckoutPayloadSnapshot();
+    return saved.source === checkoutSource
+      && JSON.stringify(saved.customer) === JSON.stringify(current.customer)
+      && JSON.stringify(saved.items) === JSON.stringify(current.items)
+      && saved.memberId === (checkoutMemberSession?.user?.id || null);
+  } catch {
+    return false;
+  }
 }
 
 function resetShippingRates(message = "") {
@@ -106,7 +182,7 @@ function resetShippingRates(message = "") {
 function updateOrderButton() {
   if (!checkoutWhatsAppButton) return;
 
-  const items = UrbannCart.getItems();
+  const items = getCheckoutItems();
   const stockCheck = UrbannCart.validateItems(items);
   const hasPendingCheckout = hasMatchingCheckoutToken();
   const selectedRateMatchesCart = selectedShippingRate
@@ -127,7 +203,7 @@ function updateOrderButton() {
   } else if (!selectedRateMatchesCart) {
     checkoutWhatsAppButton.textContent = "Pilih layanan pengiriman";
   } else if (!stockCheck.ok && !hasPendingCheckout) {
-    checkoutWhatsAppButton.textContent = "Periksa stok keranjang";
+    checkoutWhatsAppButton.textContent = "Periksa stok pesanan";
   } else if (paymentRetryAvailable) {
     checkoutWhatsAppButton.textContent = "Pilih metode pembayaran lain";
   } else {
@@ -136,7 +212,7 @@ function updateOrderButton() {
 
   if (!stockCheck.ok) {
     checkoutActionStatus.textContent = hasPendingCheckout
-      ? "Checkout sebelumnya mungkin sudah tercatat. Coba lagi dengan data, keranjang, dan pilihan pengiriman yang sama."
+      ? "Checkout sebelumnya mungkin sudah tercatat. Coba lagi dengan data pesanan, penerima, dan pilihan pengiriman yang sama."
       : stockCheck.message;
   } else if (checkoutActionStatus.textContent === stockCheck.message) {
     checkoutActionStatus.textContent = "";
@@ -149,11 +225,17 @@ function updateCheckoutSummary() {
   const packagingElement = document.querySelector("#checkoutPackagingFee");
   const shippingElement = document.querySelector("#checkoutShippingFee");
   const grandTotalElement = document.querySelector("#checkoutGrandTotal");
+  const campaignDiscountRow = document.querySelector("#checkoutCampaignDiscountRow");
   const discountRow = document.querySelector("#checkoutDiscountRow");
   const discountTokensRow = document.querySelector("#checkoutDiscountTokensRow");
   const memberNote = document.querySelector("#checkoutMemberNote");
 
   if (serverPaymentSummary) {
+    campaignDiscountRow.hidden = !(serverPaymentSummary.campaignDiscountAmount > 0);
+    if (serverPaymentSummary.campaignDiscountAmount > 0) {
+      document.querySelector("#checkoutCampaignDiscountLabel").textContent = `Diskon kampanye ${serverPaymentSummary.campaignDiscountPercent}%`;
+      document.querySelector("#checkoutCampaignDiscountAmount").textContent = `−${UrbannCart.formatRupiah(serverPaymentSummary.campaignDiscountAmount)}`;
+    }
     discountRow.hidden = !checkoutMemberSession;
     discountTokensRow.hidden = !checkoutMemberSession;
     if (checkoutMemberSession) {
@@ -164,15 +246,16 @@ function updateCheckoutSummary() {
         ? `−${UrbannCart.formatRupiah(serverPaymentSummary.discountAmount)}`
         : "Tidak berlaku untuk pesanan ini";
       document.querySelector("#checkoutDiscountTokens").textContent = `${serverPaymentSummary.discountTokensRemaining ?? 0} dari 5 pesanan`;
-      memberNote.textContent = "Potongan dan sisa kuota telah diverifikasi untuk pesanan ini. Kuota dihitung setelah pembayaran berhasil; pesanan yang masih menunggu pembayaran memegang kuota sementara.";
+      memberNote.textContent = "Diskon kampanye dan benefit member telah dihitung ulang oleh server. Promo kampanye diterapkan lebih dahulu; diskon member dihitung dari sisa subtotal produk. Kuota member dihitung setelah pembayaran berhasil; pesanan yang menunggu pembayaran menahan kuota sementara.";
     }
   } else {
+    campaignDiscountRow.hidden = true;
     discountRow.hidden = true;
     discountTokensRow.hidden = true;
     if (memberNote) {
       memberNote.innerHTML = checkoutMemberSession
-        ? "Diskon 5% berlaku untuk maksimal lima pesanan harga ecer yang berhasil dibayar. Potongan final dihitung setelah pesanan diverifikasi server."
-        : 'Diskon 5% berlaku untuk maksimal lima pesanan harga ecer yang berhasil dibayar. <a href="akun.html?mode=login&amp;return=checkout">Masuk atau daftar</a> untuk mendapatkan diskon member.';
+        ? "Benefit member berlaku selama masa aktif dan kuota yang diatur toko. Promo kampanye yang sedang berlaku dapat digabung; potongan final diverifikasi server."
+        : 'Benefit member berlaku selama masa aktif dan kuota yang diatur toko. <a href="akun.html?mode=login&amp;return=checkout">Masuk atau daftar</a> untuk mendapatkannya. Promo kampanye yang berlaku dapat digabung.';
     }
   }
 
@@ -213,7 +296,10 @@ function setCheckoutValue(element, value) {
 
 function renderCheckout() {
   serverPaymentSummary = null;
-  const items = UrbannCart.getItems();
+  const items = getCheckoutItems();
+  const emptyTitle = document.querySelector("#checkoutEmptyTitle");
+  const emptyMessage = document.querySelector("#checkoutEmptyMessage");
+  const editLink = document.querySelector("#checkoutEditLink");
   UrbannCart.updateBadges();
 
   if (isDokuPaymentReturn) {
@@ -225,7 +311,23 @@ function renderCheckout() {
   if (!items.length) {
     checkoutContent.hidden = true;
     checkoutEmpty.hidden = false;
+    if (checkoutSource === "direct") {
+      if (emptyTitle) emptyTitle.textContent = "Produk checkout langsung tidak ditemukan";
+      if (emptyMessage) emptyMessage.textContent = "Pilih produk dan tekan “Checkout sekarang” kembali. Keranjang Anda tetap terpisah.";
+    }
     return;
+  }
+
+  if (editLink) {
+    editLink.hidden = checkoutSource === "direct";
+    if (checkoutSource === "direct") {
+      editLink.href = `detail-produk.html?id=${encodeURIComponent(items[0].productId)}`;
+      editLink.textContent = "Ubah pilihan produk";
+      editLink.hidden = false;
+    } else {
+      editLink.href = "keranjang.html";
+      editLink.textContent = "Ubah keranjang";
+    }
   }
 
   checkoutContent.hidden = false;
@@ -530,10 +632,12 @@ recipientForm?.addEventListener("submit", async (event) => {
     return;
   }
 
-  const items = UrbannCart.getItems();
+  const items = getCheckoutItems();
   const stockCheck = UrbannCart.validateItems(items);
   if (!items.length) {
-    checkoutActionStatus.textContent = "Keranjang kosong. Tambahkan produk sebelum melanjutkan checkout.";
+    checkoutActionStatus.textContent = checkoutSource === "direct"
+      ? "Produk checkout langsung tidak ditemukan. Pilih produk kembali dari halaman produk."
+      : "Keranjang kosong. Tambahkan produk terlebih dahulu atau pilih checkout langsung dari halaman produk.";
     return;
   }
   if (selectedShippingRate.weightGrams !== getItemsWeight(items)) {
@@ -559,7 +663,13 @@ recipientForm?.addEventListener("submit", async (event) => {
     return;
   }
   const affiliateAttributionToken = await window.urbannGetAffiliateAttributionToken?.() || null;
-  const fingerprint = JSON.stringify({ customer, items: cartSnapshot, memberId: checkoutMemberSession?.user?.id || null, affiliateAttributionToken });
+  const fingerprint = JSON.stringify({
+    source: checkoutSource,
+    customer,
+    items: cartSnapshot,
+    memberId: checkoutMemberSession?.user?.id || null,
+    affiliateAttributionToken,
+  });
   const hasPendingCheckout = sessionStorage.getItem(checkoutTokenStorageKey)
     && sessionStorage.getItem(checkoutFingerprintStorageKey) === fingerprint;
   if (!stockCheck.ok && !hasPendingCheckout) {
@@ -574,6 +684,10 @@ recipientForm?.addEventListener("submit", async (event) => {
   checkoutActionStatus.textContent = "Memeriksa stok, harga, dan tarif pengiriman di server.";
 
   try {
+    if (!saveDokuCheckoutContext(token, items)) {
+      throw new Error("Sesi pembayaran tidak dapat disimpan. Aktifkan penyimpanan situs lalu coba lagi.");
+    }
+
     const analyticsCapture = (async () => {
       try {
         const analyticsContext = await window.urbannGetAnalyticsContext?.();
@@ -620,6 +734,8 @@ recipientForm?.addEventListener("submit", async (event) => {
 
     serverPaymentSummary = {
       amount: Number(data.amount),
+      campaignDiscountAmount: Number(data.campaignDiscountAmount || 0),
+      campaignDiscountPercent: Number(data.campaignDiscountPercent || 0),
       discountAmount: Number(data.discountAmount || 0),
       discountPercent: Number(data.discountPercent || 0),
       discountOrderNumber: data.discountOrderNumber,
@@ -657,6 +773,7 @@ async function requestDokuPaymentStatus() {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(checkoutToken)) {
     throw new Error("Sesi pembayaran ini tidak ditemukan di browser. Jika Anda sudah membayar, hubungi admin dan sertakan nomor pesanan.");
   }
+  activeDokuCheckoutContext = readDokuCheckoutContext(checkoutToken);
 
   const client = window.urbannSupabaseClient;
   if (!client) throw new Error("Koneksi status pembayaran belum tersedia. Periksa kembali beberapa saat lagi.");
@@ -762,6 +879,7 @@ function renderPaymentInvoice(data) {
 
   invoiceTotals.replaceChildren();
   appendInvoiceTotal("Subtotal produk", totals.subtotal);
+  if (Number(totals.campaignDiscount) > 0) appendInvoiceTotal("Diskon kampanye", totals.campaignDiscount, { discount: true });
   if (Number(totals.discount) > 0) appendInvoiceTotal("Diskon member", totals.discount, { discount: true });
   appendInvoiceTotal("Biaya pengemasan", totals.packaging);
   appendInvoiceTotal("Ongkos kirim", totals.shipping);
@@ -872,17 +990,25 @@ async function showDokuPaymentStatus(data) {
     sessionStorage.removeItem(dokuPaymentStatusTokenStorageKey);
     sessionStorage.removeItem(checkoutTokenStorageKey);
     sessionStorage.removeItem(checkoutFingerprintStorageKey);
-    UrbannCart.clear();
+    if (activeDokuCheckoutContext?.source === "direct") {
+      UrbannCart.clearDirectCheckoutItems(activeDokuCheckoutContext.items);
+      try { sessionStorage.setItem(checkoutSourceStorageKey, "cart"); } catch { /* Final invoice remains available. */ }
+    } else if (activeDokuCheckoutContext?.source === "cart") {
+      UrbannCart.clear();
+    }
+    clearDokuCheckoutContext(activeDokuCheckoutContext?.checkoutToken);
   } else if (paymentStatus === "rejected" || paymentStatus === "expired" || paymentStatus === "refunded") {
     try { localStorage.removeItem(dokuPaymentStatusTokenStorageKey); } catch { /* storage may be unavailable */ }
     sessionStorage.removeItem(dokuPaymentStatusTokenStorageKey);
     sessionStorage.removeItem(checkoutTokenStorageKey);
     sessionStorage.removeItem(checkoutFingerprintStorageKey);
+    clearDokuCheckoutContext(activeDokuCheckoutContext?.checkoutToken);
   } else if (paymentStatus === "refund_required") {
     try { localStorage.removeItem(dokuPaymentStatusTokenStorageKey); } catch { /* storage may be unavailable */ }
     sessionStorage.removeItem(dokuPaymentStatusTokenStorageKey);
     sessionStorage.removeItem(checkoutTokenStorageKey);
     sessionStorage.removeItem(checkoutFingerprintStorageKey);
+    clearDokuCheckoutContext(activeDokuCheckoutContext?.checkoutToken);
   }
   return !isPending;
 }

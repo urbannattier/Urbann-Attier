@@ -7,6 +7,7 @@ const UrbannCart = (() => {
   const storageKey = projectRef
     ? `urbann-attier-cart-v1:${projectRef}`
     : "urbann-attier-cart-v1";
+  const directCheckoutStorageKey = `urbann-attier-direct-checkout-v1:${projectRef || "default"}`;
 
   function getItems() {
     try {
@@ -20,6 +21,55 @@ const UrbannCart = (() => {
   function saveItems(items) {
     localStorage.setItem(storageKey, JSON.stringify(items));
     updateBadges();
+  }
+
+  function getDirectCheckoutItems() {
+    try {
+      const data = JSON.parse(sessionStorage.getItem(directCheckoutStorageKey) || "[]");
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function setDirectCheckoutItems(items) {
+    if (!Array.isArray(items) || items.length !== 1) {
+      return { ok: false, message: "Checkout langsung hanya dapat memuat produk yang sedang dipilih." };
+    }
+
+    const selected = items[0];
+    const product = findProduct(selected?.productId);
+    if (!product) return { ok: false, message: "Produk tidak ditemukan. Muat ulang halaman lalu coba lagi." };
+
+    const item = {
+      productId: product.id,
+      mode: String(selected.mode || ""),
+      color: String(selected.color || ""),
+      size: String(selected.size || ""),
+      quantity: normalizeQuantity(product, selected, selected.quantity),
+    };
+    const stockCheck = validateItems([item]);
+    if (!stockCheck.ok) return stockCheck;
+
+    try {
+      sessionStorage.setItem(directCheckoutStorageKey, JSON.stringify([item]));
+      return { ok: true, message: "Produk siap dilanjutkan ke checkout." };
+    } catch {
+      return { ok: false, message: "Sesi checkout tidak dapat disimpan. Periksa pengaturan browser lalu coba lagi." };
+    }
+  }
+
+  function clearDirectCheckoutItems(expectedItems = null) {
+    try {
+      if (expectedItems) {
+        const currentItems = getDirectCheckoutItems();
+        if (JSON.stringify(currentItems) !== JSON.stringify(expectedItems)) return false;
+      }
+      sessionStorage.removeItem(directCheckoutStorageKey);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function identity(item) {
@@ -251,7 +301,10 @@ const UrbannCart = (() => {
 
   return {
     getItems,
+    getDirectCheckoutItems,
     add,
+    setDirectCheckoutItems,
+    clearDirectCheckoutItems,
     setQuantity,
     remove,
     clear,
