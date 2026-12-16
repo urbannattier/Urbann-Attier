@@ -2,31 +2,12 @@
   const welcomeDialog = document.getElementById("memberWelcome");
   if (!welcomeDialog || typeof welcomeDialog.showModal !== "function") return;
 
-  // Jeda sebelum pilihan bergabung muncul setelah animasi pembuka selesai.
   const WELCOME_DIALOG_DELAY_MS = 3000;
-  const dismissedKey = "urbann-attier-member-welcome-v3";
-  // Reuse the homepage client so auth helpers share a single session instance.
   const authClient = window.urbannSupabaseClient || null;
-
-  let alreadyDismissed = false;
-  try {
-    alreadyDismissed = window.localStorage.getItem(dismissedKey) === "seen";
-  } catch {
-    // The welcome panel can still work when browser storage is unavailable.
-  }
-
-  const rememberChoice = () => {
-    try {
-      window.localStorage.setItem(dismissedKey, "seen");
-    } catch {
-      // The current page still works when storage is blocked.
-    }
-  };
 
   let closing = false;
   const finishWelcome = (afterClose) => {
     if (closing) return;
-    rememberChoice();
     if (!welcomeDialog.open) {
       afterClose?.();
       return;
@@ -74,28 +55,36 @@
     finishWelcome();
   });
 
-  const showWelcomeAfterSplash = async () => {
-    if (alreadyDismissed || welcomeDialog.open) return;
+  const shouldShowWelcome = async () => {
+    if (!authClient) return true;
 
-    // A persisted Supabase session means this visitor is already a member.
-    // Members skip the promotion panel but still see the opening animation.
-    if (authClient) {
-      try {
-        const { data, error } = await authClient.auth.getSession();
-        if (!error && data?.session?.user) return;
-      } catch {
-        // If session lookup fails, show the benefits panel as a safe fallback.
-      }
+    try {
+      const { data: sessionData, error: sessionError } = await authClient.auth.getSession();
+      if (sessionError) return false;
+
+      // Pengunjung tanpa sesi akun tetap dapat melihat panel sambutan.
+      if (!sessionData?.session?.user) return true;
+
+      // Akun member dan affiliate yang sudah disetujui tidak melihat promosi pendaftaran.
+      const { data, error } = await authClient.rpc("should_show_member_welcome");
+      if (error || typeof data !== "boolean") return false;
+      return data;
+    } catch {
+      // Gagal memverifikasi status akun: jangan tampilkan promosi secara keliru.
+      return false;
     }
+  };
 
-    // A short pause after the curtain gives the homepage a calm transition
-    // before the welcome choices appear.
+  const showWelcomeAfterSplash = async () => {
+    if (welcomeDialog.open) return;
+    const shouldShow = await shouldShowWelcome();
+    if (!shouldShow) return;
+
     window.setTimeout(() => {
-      if (!alreadyDismissed && !welcomeDialog.open) welcomeDialog.showModal();
+      if (!welcomeDialog.open) welcomeDialog.showModal();
     }, WELCOME_DIALOG_DELAY_MS);
   };
 
   document.addEventListener("urbann:opening-finished", showWelcomeAfterSplash, { once: true });
-  // Supports reduced-motion mode, where the splash finishes before this file loads.
   if (document.body.classList.contains("opening-finished")) showWelcomeAfterSplash();
 })();
