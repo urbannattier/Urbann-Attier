@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+// deno-lint-ignore no-explicit-any
 type ServiceClient = ReturnType<typeof createClient<any>>;
 
 const corsHeaders = {
