@@ -76,6 +76,81 @@ async function requireAdmin(request: Request, serviceClient: ServiceClient) {
   return userResult.user;
 }
 
+async function requireSignedInUser(request: Request, serviceClient: ServiceClient) {
+  const authorization = request.headers.get("Authorization") || "";
+  const accessToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!accessToken) throw new Error("Masuk ke akun terlebih dahulu.");
+  const { data, error } = await serviceClient.auth.getUser(accessToken);
+  if (error || !data.user) throw new Error("Sesi akun tidak valid. Masuk kembali.");
+  return data.user;
+}
+
+async function sendAffiliateEmail(serviceClient: ServiceClient, userId: string, event: "application_received" | "approved" | "rejected", name: string, email: string) {
+  const resendKey = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("PROMO_FROM_EMAIL");
+  if (!resendKey || !from) throw new Error("Layanan email belum dikonfigurasi (RESEND_API_KEY/PROMO_FROM_EMAIL).");
+
+  const subject = event === "application_received"
+    ? "Pengajuan affiliate Urbann Attier sedang ditinjau"
+    : event === "approved"
+      ? "Pengajuan affiliate Urbann Attier disetujui"
+      : "Pembaruan pengajuan affiliate Urbann Attier";
+  const content = event === "application_received"
+    ? "Pengajuan Anda telah kami terima. Proses peninjauan admin membutuhkan waktu maksimal 2 × 24 jam (48 jam). Hasilnya akan kami kabarkan melalui email yang Anda daftarkan."
+    : event === "approved"
+      ? "Kabar baik! Pengajuan affiliate Anda telah disetujui. Silakan masuk ke akun affiliate Urbann Attier untuk melihat dashboard dan link referral Anda."
+      : "Pengajuan affiliate Anda belum dapat kami setujui saat ini. Silakan masuk ke akun affiliate Urbann Attier untuk melihat status dan catatan dari admin.";
+
+  const { data: notification, error: notificationError } = await serviceClient.from("affiliate_email_notifications")
+    .insert({ user_id: userId, event_type: event, status: "sending" })
+    .select("id").maybeSingle();
+  let notificationId = notification?.id;
+  if (notificationError?.code === "23505") {
+    const { data: existing, error } = await serviceClient.from("affiliate_email_notifications")
+      .select("id,status").eq("user_id", userId).eq("event_type", event).maybeSingle();
+    if (error) throw error;
+    if (existing?.status === "sent" || existing?.status === "sending") return { alreadySent: true };
+    if (existing) {
+      const { data: retry, error: retryError } = await serviceClient.from("affiliate_email_notifications")
+        .update({ status: "sending", error_message: null }).eq("id", existing.id).select("id").single();
+      if (retryError) throw retryError;
+      notificationId = retry.id;
+    }
+  } else if (notificationError) throw notificationError;
+
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": `urbann-affiliate-${userId}-${event}`,
+      },
+      body: JSON.stringify({
+        from,
+        to: [email],
+        subject,
+        html: `<div style="max-width:640px;margin:0 auto;padding:28px 20px;color:#201d18;font:16px/1.7 Arial,sans-serif"><p style="color:#a78043;font:700 18px Georgia,serif">Urbann Attier</p><p>Halo ${escapeHtml(name || "Affiliate")},</p><p><strong>${escapeHtml(subject)}</strong></p><p>${escapeHtml(content)}</p><p>Salam,<br>Tim Urbann Attier</p></div>`,
+        text: `Halo ${name || "Affiliate"},\n\n${subject}\n\n${content}\n\nSalam,\nTim Urbann Attier`,
+      }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(String(result?.message || result?.error || "Penyedia email menolak pengiriman."));
+    if (notificationId) {
+      const { error } = await serviceClient.from("affiliate_email_notifications").update({ status: "sent", provider_id: result?.id || null, sent_at: new Date().toISOString() }).eq("id", notificationId);
+      if (error) console.error("Catatan email affiliate gagal diperbarui:", error.message);
+    }
+    return { sent: true };
+  } catch (error) {
+    if (notificationId) {
+      const message = error instanceof Error ? error.message.slice(0, 500) : "Pengiriman email gagal.";
+      const { error: updateError } = await serviceClient.from("affiliate_email_notifications").update({ status: "failed", error_message: message }).eq("id", notificationId);
+      if (updateError) console.error("Status gagal email affiliate tidak tersimpan:", updateError.message);
+    }
+    throw error;
+  }
+}
+
 async function loadRecipients(serviceClient: ServiceClient) {
   const { data, error } = await serviceClient.rpc("service_promo_email_recipients");
   if (error) throw error;
@@ -116,9 +191,43 @@ Deno.serve(async (request) => {
 
   if (request.method !== "POST") return jsonResponse({ error: "Metode permintaan tidak didukung." }, 405);
   try {
-    const user = await requireAdmin(request, serviceClient);
     const body = await request.json();
     const action = String(body?.action || "");
+
+    if (["affiliate_application_received", "affiliate_decision"].includes(action)) {
+      let targetUserId: string;
+      let event: "application_received" | "approved" | "rejected";
+      let name = "";
+      if (action === "affiliate_application_received") {
+        const user = await requireSignedInUser(request, serviceClient);
+        targetUserId = user.id;
+        event = "application_received";
+        const { data: profile, error } = await serviceClient.from("affiliate_profiles")
+          .select("full_name,status").eq("user_id", user.id).maybeSingle();
+        if (error) throw error;
+        if (!profile || profile.status !== "pending" || !user.email) throw new Error("Pengajuan pending atau email akun tidak ditemukan.");
+        name = profile.full_name || "";
+        const result = await sendAffiliateEmail(serviceClient, targetUserId, event, name, user.email);
+        return jsonResponse({ ok: true, ...result });
+      }
+
+      await requireAdmin(request, serviceClient);
+      targetUserId = String(body?.userId || "");
+      event = body?.decision === "approve" ? "approved" : body?.decision === "reject" ? "rejected" : "application_received";
+      if (event === "application_received" || !/^[0-9a-f-]{36}$/i.test(targetUserId)) return jsonResponse({ error: "Keputusan affiliate tidak valid." }, 400);
+      const { data: profile, error: profileError } = await serviceClient.from("affiliate_profiles")
+        .select("full_name,status").eq("user_id", targetUserId).maybeSingle();
+      if (profileError) throw profileError;
+      const expectedStatus = event === "approved" ? "approved" : "rejected";
+      if (!profile || profile.status !== expectedStatus) throw new Error("Status keputusan affiliate belum sesuai.");
+      const { data: authData, error: authError } = await serviceClient.auth.admin.getUserById(targetUserId);
+      if (authError) throw authError;
+      if (!authData.user?.email) throw new Error("Email pendaftar tidak ditemukan.");
+      const result = await sendAffiliateEmail(serviceClient, targetUserId, event, profile.full_name || "", authData.user.email);
+      return jsonResponse({ ok: true, ...result });
+    }
+
+    const user = await requireAdmin(request, serviceClient);
 
     if (action === "preview") {
       const recipients = await loadRecipients(serviceClient);

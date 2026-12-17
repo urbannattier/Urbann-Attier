@@ -154,12 +154,24 @@ $affiliate("#applyButton").addEventListener("click", async () => {
   }
   const fullName = $affiliate("#applicantName").value.trim();
   const phone = $affiliate("#applicantPhone").value.trim();
+  let applicationSubmitted = false;
   try {
     const { error } = await affiliateClient.rpc("apply_affiliate_application", { p_full_name: fullName, p_phone: phone, p_terms_version: affiliateSettings.terms_version });
     if (error) throw error;
+    applicationSubmitted = true;
+    let emailError = null;
+    try {
+      ({ error: emailError } = await affiliateClient.functions.invoke("promo-email", { body: { action: "affiliate_application_received" } }));
+    } catch (error) { emailError = error; }
     await loadAffiliateDashboard();
-    affiliateStatus("Pengajuan terkirim. Admin akan meninjau dan memberi kabar melalui email.");
-  } catch (error) { affiliateStatus(error.message || "Pengajuan belum berhasil.", true); }
+    affiliateStatus(emailError
+      ? "Pengajuan berhasil dikirim dan sedang ditinjau (maksimal 2 × 24 jam/48 jam). Namun, email konfirmasi belum berhasil dikirim. Periksa kembali nanti atau hubungi admin."
+      : "Pengajuan berhasil dikirim. Email konfirmasi sudah diminta; admin akan meninjau dalam maksimal 2 × 24 jam (48 jam) dan hasilnya dikirim melalui email.");
+  } catch (error) {
+    affiliateStatus(applicationSubmitted
+      ? "Pengajuan sudah tersimpan. Muat ulang halaman untuk melihat status terbaru; email konfirmasi mungkin belum berhasil dikirim."
+      : error.message || "Pengajuan belum berhasil.", !applicationSubmitted);
+  }
 });
 $affiliate("#copyReferral").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($affiliate("#referralLink").textContent); affiliateStatus("Link referral berhasil disalin."); }

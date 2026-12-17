@@ -256,12 +256,25 @@ async function handleAffiliateAdminAction(event) {
   const closure = event.target.closest("[data-affiliate-closure]");
   const payout = event.target.closest("[data-save-affiliate-payout]");
   try {
+    let decisionEmailStatus = "";
     if (review) {
       const note = review.dataset.decision === "reject" || review.dataset.decision === "suspend"
         ? prompt("Tuliskan alasan atau catatan admin:") : "";
       if ((review.dataset.decision === "reject" || review.dataset.decision === "suspend") && note === null) return;
       const { error } = await supabaseClient.rpc("admin_review_affiliate", { p_user_id: review.dataset.affiliateReview, p_decision: review.dataset.decision, p_note: note });
       if (error) throw error;
+      if (["approve", "reject"].includes(review.dataset.decision)) {
+        try {
+          const { error: emailError } = await supabaseClient.functions.invoke("promo-email", {
+            body: { action: "affiliate_decision", userId: review.dataset.affiliateReview, decision: review.dataset.decision },
+          });
+          decisionEmailStatus = emailError
+            ? `Keputusan tersimpan, tetapi email hasil belum terkirim: ${emailError.message || "periksa konfigurasi email."}`
+            : "Email hasil keputusan sudah diminta untuk dikirim ke pendaftar.";
+        } catch (emailError) {
+          decisionEmailStatus = `Keputusan tersimpan, tetapi pengiriman email perlu diperiksa: ${emailError.message || "koneksi email gagal."}`;
+        }
+      }
     } else if (closure) {
       const approved = closure.dataset.approve === "true";
       const note = prompt(approved ? "Catatan pencairan akhir (opsional):" : "Alasan penutupan ditolak:", "");
@@ -277,6 +290,7 @@ async function handleAffiliateAdminAction(event) {
       if (error) throw error;
     } else return;
     await loadAffiliateAdmin();
+    if (decisionEmailStatus) setStatus("#affiliateAdminStatus", decisionEmailStatus, /belum terkirim|perlu diperiksa/.test(decisionEmailStatus));
   } catch (error) { setStatus("#affiliateAdminStatus", error.message || "Perubahan affiliate belum berhasil.", true); }
 }
 

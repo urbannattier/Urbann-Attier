@@ -46,7 +46,7 @@
   </script>
 
   <link rel="icon" type="image/x-icon" href="assets/Urban Attier.jpg" />
-  <link rel="stylesheet" href="style.css?v=20261205-footer-admin" />
+  <link rel="stylesheet" href="style.css?v=20261217-member-cta" />
   <script src="analytics.js"></script>
 </head>
 
@@ -142,7 +142,7 @@
         <article class="welcome-choice welcome-choice-affiliate">
           <p class="welcome-choice-lead">Daftar sebagai affiliate, nikmati komisi dan bonus affiliate.</p>
           <p class="welcome-choice-detail">Komisi awal 8% untuk pesanan yang memenuhi syarat. Bonus Rp500.000 jika mencapai 500 pcs dalam sebulan.</p>
-          <a class="btn btn-secondary" id="welcomeAffiliateButton" href="affiliate.html#program-info">Pelajari program affiliate</a>
+          <a class="btn btn-secondary" id="welcomeAffiliateButton" href="affiliate.html?mode=register">Daftar Affiliate</a>
         </article>
       </div>
       <button class="welcome-continue" type="button" data-welcome-continue>Lanjut belanja tanpa mendaftar</button>
@@ -160,7 +160,6 @@
     <div class="nav-content" id="navContent">
       <ul class="nav-links">
         <li><a href="#beranda">Home</a></li>
-        <li><a href="#produk">Shop</a></li>
         <li><a href="#keunggulan">Brand</a></li>
         <li class="nav-category-item">
           <button class="nav-category-toggle" type="button" aria-expanded="false" aria-controls="navCategoryMenu" data-category-menu-toggle>
@@ -174,7 +173,7 @@
         <li><a href="#tentang-kami">Tentang Kami</a></li>
         <li><a href="#kontak">Kontak</a></li>
         <li><a class="nav-affiliate-link" href="affiliate.html?mode=register">Daftar Affiliate</a></li>
-        <li><a href="akun.html">Akun</a></li>
+        <li class="nav-member-item"><a class="nav-member-cta" data-member-nav href="akun.html?mode=register">DAFTAR</a></li>
       </ul>
       <form class="nav-search" id="productSearch" role="search">
         <label class="sr-only" for="productSearchInput">Cari produk</label>
@@ -540,7 +539,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="main.js?v=20261215-member-benefits"></script>
+  <script src="main.js?v=20261217-member-nav"></script>
   <script src="cart-store.js"></script>
   <script src="welcome.js?v=20261216-member-affiliate-eligibility"></script>
 </body>

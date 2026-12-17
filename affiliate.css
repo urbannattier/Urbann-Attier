@@ -1,11 +1,11 @@
 :root {
   color-scheme: light;
-  --ink: #211e1b;
-  --muted: #706960;
-  --line: #e8dfd3;
+  --ink: #302b2c;
+  --muted: #70686a;
+  --line: #e8ddd0;
   --paper: #fffdfa;
   --wine: #841633;
-  --gold: #b78c4d;
+  --gold: #b79a68;
   font-family: Arial, Helvetica, sans-serif;
 }
 * {
@@ -15,7 +15,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: #f6f2ed;
+  background: radial-gradient(circle at top, #fffdfa 0, #f8f5f1 55%);
   color: var(--ink);
 }
 [hidden] {
@@ -27,53 +27,50 @@ textarea {
   font: inherit;
 }
 .affiliate-shell {
-  width: min(100% - 32px, 980px);
+  width: min(100% - 32px, 520px);
   margin: 0 auto;
-  padding: 26px 0 64px;
+  padding: 32px 0 24px;
 }
 .affiliate-back {
-  color: var(--wine);
+  display: inline-block;
+  margin-bottom: 16px;
+  color: #8d6c37;
   text-decoration: none;
   font-size: 14px;
 }
 .affiliate-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 26px 0 22px;
-  color: var(--gold);
-  font:
-    700 20px Georgia,
-    serif;
+  justify-content: center;
+  width: 100%;
+  margin: 0 auto 22px;
+  color: var(--ink);
 }
 .affiliate-brand img {
-  width: 44px;
-  height: 44px;
+  width: min(220px, 76%);
+  height: auto;
+  aspect-ratio: 7 / 4;
+  border-radius: 10px;
   object-fit: contain;
+  background: #101010;
+  box-shadow: 0 9px 24px rgb(23 18 13 / 18%);
 }
-.affiliate-brand small {
-  display: block;
-  margin-top: 4px;
-  color: var(--muted);
-  font:
-    700 9px Arial,
-    sans-serif;
-  letter-spacing: 0.18em;
-}
+.affiliate-brand span { display: none; }
 .affiliate-status {
-  min-height: 20px;
+  min-height: 0;
+  margin: 0 0 12px;
   color: #346e4a;
 }
 .affiliate-status.is-error {
   color: #a12b40;
 }
 .affiliate-card {
-  margin: 18px 0;
-  padding: clamp(20px, 4vw, 36px);
+  margin: 16px 0;
+  padding: clamp(24px, 6vw, 42px);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: 20px;
   background: var(--paper);
-  box-shadow: 0 12px 32px #33240b0a;
+  box-shadow: 0 18px 48px rgb(48 43 44 / 8%);
 }
 .affiliate-eyebrow {
   margin: 0 0 9px;
@@ -299,7 +296,7 @@ th {
 }
 .affiliate-benefits {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin: 25px 0;
 }
@@ -394,11 +391,6 @@ th {
   border: 0;
   background: transparent;
 }
-@media (max-width: 760px) {
-  .affiliate-benefits {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @media (max-width: 440px) {
   .affiliate-benefits {
     grid-template-columns: 1fr;
@@ -414,6 +406,15 @@ th {
   .affiliate-terms-details summary {
     font-size: 18px;
   }
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 3px solid rgb(183 154 104 / 38%);
+  outline-offset: 2px;
 }
 .contact-footer {
   display: grid;

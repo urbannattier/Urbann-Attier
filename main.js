@@ -78,6 +78,27 @@ let activeSpotlight = "new";
 let homepageSpotlightSettings = null;
 let catalogCategories = [];
 let activeProductCategoryId = "all";
+let memberNavigationSubscription = null;
+
+function updateMemberNavigation(session) {
+  const memberLink = document.querySelector("[data-member-nav]");
+  if (!memberLink) return;
+
+  const isSignedIn = Boolean(session?.user);
+  memberLink.textContent = isSignedIn ? "Akun Saya" : "DAFTAR";
+  memberLink.href = isSignedIn ? "akun.html" : "akun.html?mode=register";
+  memberLink.classList.toggle("is-member", isSignedIn);
+  memberLink.setAttribute("aria-label", isSignedIn ? "Buka akun member Anda" : "Daftar sebagai member");
+}
+
+function configureMemberNavigation(client) {
+  if (!client || memberNavigationSubscription || !document.querySelector("[data-member-nav]")) return;
+
+  const { data } = client.auth.onAuthStateChange((_event, session) => {
+    updateMemberNavigation(session);
+  });
+  memberNavigationSubscription = data?.subscription || null;
+}
 
 const spotlightSettingColumns = "homepage_launch_active, homepage_launch_title, homepage_launch_message, homepage_launch_image_url, homepage_launch_at, homepage_promo_active, homepage_promo_badge, homepage_promo_title, homepage_promo_description, homepage_promo_image_url, homepage_promo_cta_label, homepage_promo_cta_url, homepage_promo_starts_at, homepage_promo_ends_at, campaign_promo_active, campaign_promo_discount_percent, campaign_promo_starts_at, campaign_promo_ends_at";
 
@@ -418,6 +439,7 @@ async function loadCatalog() {
   }
   publicSupabaseClient ||= window.supabase.createClient(config.url, config.publishableKey);
   window.urbannSupabaseClient = publicSupabaseClient;
+  configureMemberNavigation(publicSupabaseClient);
   window.dispatchEvent(new Event("urbann:supabase-ready"));
   const [productsResult, settingsResult, categoriesResult] = await Promise.all([
     publicSupabaseClient.from("products")

@@ -405,6 +405,39 @@ button:focus-visible {
   background: var(--gold-light);
 }
 
+.nav-links a.nav-member-cta {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 16px;
+  border: 1px solid var(--gold-light);
+  border-radius: 999px;
+  color: var(--cream);
+  background: var(--burgundy);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+.nav-links a.nav-member-cta::after { display: none; }
+.nav-links a.nav-member-cta:hover,
+.nav-links a.nav-member-cta:focus-visible {
+  color: var(--black);
+  background: var(--gold-light);
+  border-color: var(--gold-light);
+}
+.nav-links a.nav-member-cta.is-member {
+  color: var(--black);
+  background: var(--cream);
+  border-color: var(--gold-light);
+  letter-spacing: 0.015em;
+}
+.nav-links a.nav-member-cta.is-member:hover,
+.nav-links a.nav-member-cta.is-member:focus-visible {
+  background: var(--gold-light);
+}
+
 .nav-search {
   display: flex;
   width: 42px;
@@ -2483,11 +2516,11 @@ button:focus-visible {
 .welcome-choice-affiliate { border-color: rgb(183 140 77 / 52%); background: linear-gradient(145deg, #fbf7f0, #fffdfa); }
 .welcome-choice-lead { margin: 0 0 4px; color: #302b2c; font: 600 15px/1.35 Georgia, "Times New Roman", serif; }
 .welcome-choice-detail { margin: 0 0 9px; color: #70686a; font-size: 12px; line-height: 1.45; }
-.welcome-choice .btn { display: flex; width: 100%; min-height: 42px; justify-content: center; align-items: center; margin-top: auto; padding: 9px 12px; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; text-decoration: none; text-align: center; transition: background-color .22s ease, color .22s ease, border-color .22s ease, box-shadow .22s ease, transform .22s ease; }
+.welcome-choice .btn { display: flex; width: 100%; min-height: 46px; justify-content: center; align-items: center; margin-top: auto; padding: 10px 14px; border-radius: 5px; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1.3; text-decoration: none; text-align: center; touch-action: manipulation; transition: background-color .22s ease, color .22s ease, border-color .22s ease, box-shadow .22s ease, transform .22s ease; }
 .welcome-choice .btn-primary { border: 1px solid #302b2c; color: #fffdfa; background: #302b2c; }
 .welcome-choice .btn-primary:hover { border-color: #7d1e2c; color: #fff; background: #7d1e2c; box-shadow: 0 5px 14px rgb(125 30 44 / 18%); transform: translateY(-1px); }
-.welcome-choice .btn-secondary { border: 1px solid #d8c8b5; color: #5e5145; background: #fffdfa; }
-.welcome-choice .btn-secondary:hover { border-color: #9b753c; color: #6f4f24; background: #f4ead8; box-shadow: 0 5px 14px rgb(155 117 60 / 15%); transform: translateY(-1px); }
+.welcome-choice .btn-secondary { border: 1px solid #7d1e2c; color: #fffdfa; background: #7d1e2c; }
+.welcome-choice .btn-secondary:hover { border-color: #651722; color: #fff; background: #651722; box-shadow: 0 5px 14px rgb(125 30 44 / 22%); transform: translateY(-1px); }
 .welcome-continue { margin-top: 10px; padding: 7px 10px; border: 0; color: #675d56; background: transparent; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: 12px; transition: color .2s ease, transform .2s ease; }
 .welcome-continue:hover { color: #7d1e2c; transform: translateY(-1px); }
 .member-welcome-note { margin: 6px 0 0; color: #807779; font-size: 11px; }
@@ -2540,7 +2573,7 @@ button:focus-visible {
   .welcome-choice { padding: 9px 10px; }
   .welcome-choice-lead { font-size: 14px; }
   .welcome-choice-detail { font-size: 11px; }
-  .welcome-choice .btn { min-height: 38px; padding: 8px 10px; font-size: 11px; }
+  .welcome-choice .btn { min-height: 44px; padding: 9px 12px; font-size: 12px; }
 }
 
 @media (max-height: 760px) {
@@ -2554,7 +2587,7 @@ button:focus-visible {
   .welcome-choice { padding: 7px 9px; }
   .welcome-choice-lead { font-size: 13px; }
   .welcome-choice-detail { margin-bottom: 6px; font-size: 10px; }
-  .welcome-choice .btn { min-height: 34px; padding: 6px 9px; font-size: 10px; }
+  .welcome-choice .btn { min-height: 44px; padding: 9px 12px; font-size: 12px; }
   .welcome-continue { margin-top: 6px; }
   .member-welcome-note { margin-top: 3px; font-size: 10px; }
 }
@@ -2807,6 +2840,16 @@ button:focus-visible {
     width: 100%;
     padding: 11px 3px;
     font-size: 13px;
+  }
+  .nav-links > .nav-member-item {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: center;
+  }
+  .nav-links a.nav-member-cta {
+    width: min(100%, 320px);
+    min-height: 44px;
+    padding: 11px 16px;
   }
   .nav-search,
   .nav-search:focus-within,
