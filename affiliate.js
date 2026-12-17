@@ -3,11 +3,19 @@ const $affiliate = (selector) => document.querySelector(selector);
 let affiliateMode = "login";
 let affiliateSession = null;
 let affiliateSettings = null;
+let pendingConfirmationEmail = "";
 
 function affiliateStatus(message = "", isError = false) {
   const el = $affiliate("#affiliateStatus");
   el.textContent = message;
   el.classList.toggle("is-error", isError);
+}
+function affiliateAuthStatus(message = "", isError = false, scroll = false) {
+  const el = $affiliate("#authStatus");
+  el.textContent = message;
+  el.hidden = !message;
+  el.classList.toggle("is-error", isError);
+  if (message && scroll) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 function affiliateMoney(value) {
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(value || 0));
@@ -23,6 +31,8 @@ function statusLabel(value) {
 }
 function setAuthMode(mode) {
   affiliateMode = mode;
+  affiliateAuthStatus("");
+  $affiliate("#authResend").hidden = true;
   const registering = mode === "register";
   $affiliate("#authTitle").textContent = registering ? "Daftar sebagai affiliate" : "Masuk ke akun affiliate";
   $affiliate("#authSubmit").textContent = registering ? "Buat akun" : "Masuk";
@@ -121,7 +131,8 @@ $affiliate("#authForm").addEventListener("submit", async (event) => {
   if (!affiliateClient) return affiliateStatus("Koneksi akun belum siap. Muat ulang halaman.", true);
   const button = $affiliate("#authSubmit");
   button.disabled = true;
-  affiliateStatus(affiliateMode === "register" ? "Membuat akun…" : "Memeriksa akun…");
+  affiliateAuthStatus(affiliateMode === "register" ? "Membuat akun…" : "Memeriksa akun…", false, true);
+  $affiliate("#authResend").hidden = true;
   try {
     const email = $affiliate("#authEmail").value.trim();
     const password = $affiliate("#authPassword").value;
@@ -129,9 +140,16 @@ $affiliate("#authForm").addEventListener("submit", async (event) => {
     if (affiliateMode === "register") {
       result = await affiliateClient.auth.signUp({ email, password, options: { emailRedirectTo: new URL("affiliate.html", location.href).href, data: { full_name: $affiliate("#authApplicantName").value.trim(), phone: $affiliate("#authApplicantPhone").value.trim() } } });
       if (result.error) throw result.error;
+      if (result.data.user && Array.isArray(result.data.user.identities) && result.data.user.identities.length === 0) {
+        pendingConfirmationEmail = email;
+        affiliateAuthStatus("Akun dengan email ini mungkin sudah pernah dibuat. Coba masuk. Jika belum terverifikasi, Anda dapat meminta email verifikasi ulang di bawah.", false, true);
+        $affiliate("#authResend").hidden = false;
+        return;
+      }
       if (!result.data.session) {
-        affiliateStatus("Akun dibuat. Buka tautan verifikasi yang dikirim ke email, lalu masuk di halaman ini.");
-        setAuthMode("login");
+        pendingConfirmationEmail = email;
+        affiliateAuthStatus("Permintaan pembuatan akun diterima. Konfirmasi email diperlukan sebelum masuk. Periksa Inbox dan Spam. Setelah mengonfirmasi, masuk kembali lalu klik Ajukan keanggotaan agar pengajuan muncul di dashboard admin.", false, true);
+        $affiliate("#authResend").hidden = false;
         return;
       }
       await enterAffiliate(result.data.session);
@@ -144,7 +162,25 @@ $affiliate("#authForm").addEventListener("submit", async (event) => {
       await enterAffiliate(result.data.session);
     }
   } catch (error) {
-    affiliateStatus(error.message || "Permintaan akun belum berhasil.", true);
+    affiliateAuthStatus(error.message || "Permintaan akun belum berhasil.", true, true);
+  } finally { button.disabled = false; }
+});
+$affiliate("#authResend").addEventListener("click", async () => {
+  const email = pendingConfirmationEmail || $affiliate("#authEmail").value.trim();
+  if (!email) return affiliateAuthStatus("Masukkan email yang digunakan untuk membuat akun.", true, true);
+  const button = $affiliate("#authResend");
+  button.disabled = true;
+  affiliateAuthStatus("Meminta pengiriman ulang email verifikasi…", false, true);
+  try {
+    const { error } = await affiliateClient.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: new URL("affiliate.html", location.href).href },
+    });
+    if (error) throw error;
+    affiliateAuthStatus("Permintaan kirim ulang berhasil diproses. Periksa Inbox dan Spam. Jika email tetap tidak datang, admin perlu memeriksa log email Supabase Auth.", false, true);
+  } catch (error) {
+    affiliateAuthStatus(error.message || "Email verifikasi ulang belum dapat diminta.", true, true);
   } finally { button.disabled = false; }
 });
 $affiliate("#applyButton").addEventListener("click", async () => {

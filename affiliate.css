@@ -64,6 +64,20 @@ textarea {
 .affiliate-status.is-error {
   color: #a12b40;
 }
+.auth-status {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--gold);
+  border-radius: 9px;
+  background: #fbf7f0;
+  line-height: 1.55;
+}
+.auth-status.is-error {
+  border-color: #e7c5cc;
+  border-left-color: #a12b40;
+  background: #fff7f8;
+}
 .affiliate-card {
   margin: 16px 0;
   padding: clamp(24px, 6vw, 42px);

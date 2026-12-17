@@ -8,10 +8,10 @@
     <title>Affiliate | Urbann Attier</title>
     <meta name="description" content="Daftar dan kelola akun affiliate Urbann Attier." />
     <link rel="icon" type="image/x-icon" href="assets/Urban Attier.jpg" />
-    <link rel="stylesheet" href="affiliate.css?v=20261217-brand-identity" />
+    <link rel="stylesheet" href="affiliate.css?v=20261218-auth-confirmation" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="affiliate.js?v=20261126-affiliate-terms" defer></script>
+    <script src="affiliate.js?v=20261218-affiliate-email-confirmation" defer></script>
   </head>
   <body class="affiliate-body">
     <main class="affiliate-shell">
@@ -53,17 +53,19 @@
       <section class="affiliate-card" id="authPanel">
         <p class="affiliate-eyebrow">BERTUMBUH BERSAMA KAMI</p>
         <h1 id="authTitle">Masuk ke akun affiliate</h1>
-        <p class="affiliate-lead">Bagikan koleksi Urbann Attier dan pantau hasil referral Anda.</p>
+        <p class="affiliate-lead">Bagikan koleksi Urbann Attier dan pantau hasil referral Anda. Pendaftar baru perlu memverifikasi email, masuk kembali, lalu mengirim pengajuan agar tercatat untuk ditinjau admin.</p>
         <form id="authForm" class="affiliate-form">
           <label id="nameField" hidden>Nama lengkap<input id="authApplicantName" maxlength="160" autocomplete="name" /></label>
           <label>Email<input id="authEmail" type="email" autocomplete="email" required /></label>
-          <label id="phoneField" hidden>Nomor WhatsApp<input id="authApplicantPhone" maxlength="32" type="tel" autocomplete="tel" /></label>
+          <label id="phoneField" hidden>Nomor WhatsApp<input id="authApplicantPhone" maxlength="32" type="tel" inputmode="tel" pattern="[+]?[0-9\s().-]{8,32}" title="Masukkan nomor WhatsApp yang valid, bukan alamat email." autocomplete="tel" /></label>
           <label>Kata sandi<input id="authPassword" type="password" minlength="8" autocomplete="current-password" required /></label>
           <div id="registrationConsentWrap" class="registration-consent" hidden>
             <label class="affiliate-check"><input id="termsConsent" type="checkbox" /> <span>Saya telah membaca dan menyetujui <a href="#affiliateTerms">Syarat dan Ketentuan Affiliate</a>.</span></label>
             <label class="affiliate-check"><input id="privacyConsent" type="checkbox" /> <span>Saya telah membaca <a href="kebijakan-privasi.html" target="_blank" rel="noopener noreferrer">Kebijakan Privasi</a>.</span></label>
           </div>
           <button class="affiliate-button" id="authSubmit" type="submit">Masuk</button>
+          <p class="affiliate-status auth-status" id="authStatus" role="status" aria-live="polite" hidden></p>
+          <button class="affiliate-button affiliate-button-light" id="authResend" type="button" hidden>Kirim ulang email verifikasi</button>
         </form>
         <p class="affiliate-switch" id="authSwitch">Belum punya akun? <button type="button" data-mode="register">Daftar</button></p>
       </section>
