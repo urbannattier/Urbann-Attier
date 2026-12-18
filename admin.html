@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="admin.css?v=20261217-admin-sidebar-notifications-v1" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="admin.js?v=20261218-admin-primary-product-photo-v1" defer></script>
+    <script src="admin.js?v=20261218-admin-replace-product-photo-v2" defer></script>
   </head>
   <body class="admin-body">
     <main class="admin-shell">
@@ -464,12 +464,12 @@
             </div>
 
             <div class="form-section">
-              <div><h3>Varian warna dan foto</h3><p>Isi satu warna per baris: <code>Warna | path foto | teks alt</code>. Anda juga bisa memilih foto langsung dari perangkat di bawah ini. Baris warna yang sama dapat diulang untuk beberapa foto. Foto baru yang diunggah akan menjadi foto utama pertama untuk warna tersebut; foto lama tetap tersimpan sebagai foto galeri.</p></div>
+              <div><h3>Varian warna dan foto</h3><p>Isi satu warna per baris: <code>Warna | path foto | teks alt</code>. Anda juga bisa memilih foto langsung dari perangkat di bawah ini. Baris warna yang sama dapat diulang untuk beberapa foto. Jika Anda mengunggah foto baru untuk suatu warna, foto lama warna tersebut akan dihapus dan hanya foto baru yang ditampilkan.</p></div>
               <label class="sr-only" for="productVariants">Varian warna dan foto</label>
               <textarea id="productVariants" rows="5" placeholder="Navy | assets/produk/navy.jpg | Gamis warna navy&#10;Mocca | assets/produk/mocca.jpg | Gamis warna mocca"></textarea>
               <div class="upload-controls">
                 <label class="form-field" for="imageVariantColor"><span>Pilih warna untuk foto</span><select id="imageVariantColor" disabled><option value="">Isi warna terlebih dahulu</option></select></label>
-                <label class="form-field" for="productImageFiles"><span>Pilih foto dari perangkat</span><input id="productImageFiles" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple disabled /><small>JPG, PNG, WebP, atau AVIF; maksimal 10 MB per foto.</small></label>
+                <label class="form-field" for="productImageFiles"><span>Ganti foto warna yang dipilih</span><input id="productImageFiles" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple disabled /><small>Foto lama untuk warna terpilih akan diganti. Anda dapat memilih beberapa foto baru; maksimal 10 MB per foto.</small></label>
               </div>
               <div class="selected-files" id="selectedImageFiles" aria-live="polite"></div>
             </div>

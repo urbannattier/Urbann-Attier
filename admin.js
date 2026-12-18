@@ -2071,12 +2071,13 @@ async function saveProduct(event) {
       previousRows.forEach((row) => {
         if (!variant) throw new Error(`Warna “${row.color}” tidak ditemukan pada baris foto ${row.line}.`);
       });
-      // Newly uploaded photos lead the gallery for their color and become the main photo.
-      desiredImages.push(...(uploadedImagesByColor.get(colorKey) || []));
-      desiredImages.push(...previousRows.map((row) => ({
+      const replacementImages = uploadedImagesByColor.get(colorKey) || [];
+      // Uploading replacement photos replaces this color's old gallery entirely.
+      // If no new file was selected for the color, preserve its current photos.
+      desiredImages.push(...(replacementImages.length ? replacementImages : previousRows.map((row) => ({
         product_id: productId, variant_id: variant.id,
         image_path: row.image, alt_text: row.alt || null,
-      })));
+      }))));
     });
     desiredImages.forEach((image, index) => { image.sort_order = index; });
     if (desiredImages.length) {
