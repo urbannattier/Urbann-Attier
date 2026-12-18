@@ -297,6 +297,37 @@ body.account-register-mode #accountTitle {
 .account-profile .account-status { margin-top: -12px; }
 .account-profile .account-logout { margin-top: 0; }
 
+.order-history { padding: clamp(18px, 3vw, 26px); }
+.order-history-heading, .order-history-card-heading, .order-history-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.order-history-heading h2 { margin: 0; font: 700 24px/1.2 Georgia, "Times New Roman", serif; }
+.order-history-shop, .order-history-invoice { color: #870b2d; font-size: 13px; font-weight: 700; text-decoration: none; }
+.order-history-shop:hover, .order-history-invoice:hover { text-decoration: underline; text-underline-offset: 3px; }
+.order-history-filters { display: flex; gap: 8px; margin: 18px 0 12px; overflow-x: auto; padding: 2px 1px 7px; scrollbar-width: thin; }
+.order-history-filters button { flex: 0 0 auto; min-height: 38px; padding: 8px 14px; border: 1px solid var(--account-line); border-radius: 999px; color: var(--account-charcoal); background: #fffdfa; font: inherit; font-size: 13px; cursor: pointer; }
+.order-history-filters button.is-active { border-color: #870b2d; color: #fff; background: #870b2d; }
+.order-history-filters button:focus-visible, .order-history-invoice:focus-visible, .order-history-shop:focus-visible { outline: 3px solid #d1b77f; outline-offset: 3px; }
+.order-history-status { min-height: 18px; margin: 0 0 10px; color: var(--account-muted); font-size: 12px; }
+.order-history-status.is-error { color: var(--account-error); }
+.order-history-list { display: grid; gap: 12px; }
+.order-history-card { padding: 16px; border: 1px solid var(--account-line); border-radius: 12px; background: linear-gradient(145deg, #fffdfa, #fff); }
+.order-history-summary { display: grid; gap: 4px; }
+.order-history-summary .account-eyebrow { margin: 0; font-size: 9px; }
+.order-history-summary strong { font-size: 14px; overflow-wrap: anywhere; }
+.order-history-summary span:last-child, .order-history-card-footer > div > span { color: var(--account-muted); font-size: 12px; }
+.order-history-badge { flex: 0 0 auto; padding: 7px 10px; border-radius: 999px; color: #805413; background: #fff3d6; font-size: 11px; font-weight: 700; }
+.order-history-badge.is-processing { color: #725219; background: #f7efd9; }
+.order-history-badge.is-shipped { color: #315d68; background: #e7f2f3; }
+.order-history-badge.is-completed { color: #315d3d; background: #e9f4ec; }
+.order-history-badge.is-cancelled { color: #84283a; background: #f8e9ec; }
+.order-history-card-footer { margin-top: 15px; padding-top: 13px; border-top: 1px solid #eee5dc; }
+.order-history-card-footer > div { display: grid; gap: 4px; }
+.order-history-card-footer > div > strong { color: #870b2d; font-size: 15px; }
+.order-history-invoice { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 12px; border: 1px solid #e5d6c3; border-radius: 8px; background: #fbf6ed; }
+.order-history-empty { display: grid; justify-items: center; gap: 7px; padding: 28px 16px; border: 1px dashed var(--account-line); border-radius: 12px; color: var(--account-muted); text-align: center; }
+.order-history-empty > span { color: var(--account-gold); font-size: 28px; }
+.order-history-empty strong { color: var(--account-charcoal); font-family: Georgia, "Times New Roman", serif; font-size: 17px; }
+.order-history-empty p { margin: 0; font-size: 13px; }
+
 @media (max-width: 480px) {
   .account-shell { width: min(100% - 20px, 520px); padding-top: 16px; }
   .account-card { border-radius: 14px; }
@@ -314,4 +345,11 @@ body.account-register-mode #accountTitle {
   .member-status-card, .account-profile-section { padding: 16px; }
   .member-status-heading { align-items: flex-start; flex-direction: column; }
   .member-token-card { align-items: flex-start; flex-direction: column; }
+  .order-history { padding: 15px; }
+  .order-history-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .order-history-heading h2 { font-size: 22px; }
+  .order-history-card { padding: 13px; }
+  .order-history-card-heading { align-items: flex-start; }
+  .order-history-card-footer { align-items: flex-start; flex-direction: column; }
+  .order-history-invoice { justify-content: center; width: 100%; }
 }

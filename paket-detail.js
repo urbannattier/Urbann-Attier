@@ -8,6 +8,128 @@ let pelacakanTambahKeranjangTerakhir = Promise.resolve(false);
 const trackedProductViews = new Set();
 const detailEscapeHtml = window.urbannEscapeHtml || ((value) => String(value ?? ""));
 const detailSafeImageUrl = window.urbannSafeImageUrl || ((value) => value || "");
+let productReviewSummary = null;
+let productReviewRequest = 0;
+
+function formatReviewDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(date);
+}
+
+function renderProductReviews(summary) {
+  const section = detailContainer.querySelector("#productReviews");
+  if (!section) return;
+  const reviews = Array.isArray(summary?.reviews) ? summary.reviews : [];
+  const count = Number(summary?.review_count || 0);
+  const average = Number(summary?.average_rating || 0);
+  const breakdown = summary?.rating_breakdown || {};
+  const userReview = summary?.user_review || null;
+  const ratingRows = [5, 4, 3, 2, 1].map((stars) => {
+    const amount = Number(breakdown[String(stars)] || 0);
+    const percent = count ? Math.round(amount / count * 100) : 0;
+    return `<div class="review-rating-row"><span>${stars} <span aria-hidden="true">★</span></span><span class="review-rating-track"><span style="width:${percent}%"></span></span><span>${amount}</span></div>`;
+  }).join("");
+  const reviewCards = reviews.map((review) => `<article class="product-review-card">
+    <div class="product-review-card-heading"><div><strong>${detailEscapeHtml(review.reviewer_display_name)}</strong><span>${detailEscapeHtml(formatReviewDate(review.created_at))}</span></div><span class="review-verified-badge">✓ Pembelian terverifikasi</span></div>
+    <p class="product-review-stars" aria-label="Rating ${Number(review.rating)} dari 5">${"★".repeat(Number(review.rating))}${"☆".repeat(5 - Number(review.rating))}</p>
+    <p class="product-review-copy">${detailEscapeHtml(review.review_text)}</p>
+    <p class="product-review-variant">Varian: ${detailEscapeHtml(review.color_name || "—")} · Ukuran ${detailEscapeHtml(review.size_name || "—")}</p>
+  </article>`).join("");
+
+  let actionMarkup = "";
+  if (userReview?.status === "pending") {
+    actionMarkup = '<p class="review-action-note" role="status">Ulasan Anda sudah diterima dan sedang menunggu persetujuan admin.</p>';
+  } else if (userReview?.status === "approved") {
+    actionMarkup = '<p class="review-action-note" role="status">Ulasan Anda sudah tampil di halaman produk. Terima kasih telah berbagi pengalaman.</p>';
+  } else if (summary?.can_review) {
+    actionMarkup = `<button class="review-write-button" id="openProductReviewForm" type="button">✎ ${userReview?.status === "rejected" ? "Perbarui ulasan" : "Tulis ulasan"}</button>
+      <p class="review-action-note">Hanya pembeli yang pesanannya sudah diterima dapat menulis ulasan.</p>
+      <form class="product-review-form" id="productReviewForm" hidden>
+        <p class="review-form-title">${userReview?.status === "rejected" ? "Perbarui ulasan Anda" : "Bagikan pengalaman Anda"}</p>
+        <label>Rating Anda</label><div class="review-star-picker" role="group" aria-label="Pilih rating dari 1 sampai 5 bintang">
+          ${[1, 2, 3, 4, 5].map((rating) => `<button type="button" data-review-rating="${rating}" class="${userReview?.status === "rejected" && rating <= Number(userReview.rating) ? "is-selected" : ""}" aria-label="${rating} bintang" aria-pressed="${userReview?.status === "rejected" && rating === Number(userReview.rating)}">${userReview?.status === "rejected" && rating <= Number(userReview.rating) ? "★" : "☆"}</button>`).join("")}
+        </div>
+        <input type="hidden" id="productReviewRating" value="${userReview?.status === "rejected" ? Number(userReview.rating) : ""}">
+        <label for="productReviewComment">Ulasan</label><textarea id="productReviewComment" minlength="10" maxlength="2000" required placeholder="Ceritakan pengalaman Anda memakai produk ini.">${detailEscapeHtml(userReview?.status === "rejected" ? userReview.review_text : "")}</textarea>
+        <p class="review-form-hint">10–2.000 karakter. Ulasan akan tampil setelah disetujui admin.</p>
+        <p class="review-submit-status" id="productReviewSubmitStatus" role="status" aria-live="polite"></p>
+        <button class="review-submit-button" type="submit">Kirim ulasan</button>
+      </form>`;
+  } else if (summary?.is_authenticated) {
+    actionMarkup = '<p class="review-action-note">Ulasan hanya dapat ditulis oleh pelanggan yang sudah menerima produk ini. Terima kasih sudah berkunjung.</p>';
+  } else {
+    actionMarkup = `<a class="review-write-button" href="akun.html?mode=login">Masuk untuk menulis ulasan</a><p class="review-action-note">Ulasan hanya dapat dikirim oleh pelanggan yang masuk dan sudah menerima produk ini.</p>`;
+  }
+
+  section.innerHTML = `<div class="product-reviews-heading"><div><p class="review-eyebrow">PENGALAMAN PELANGGAN</p><h2 id="productReviewsTitle">Ulasan pembeli</h2><p class="product-reviews-subtitle">Ulasan berasal dari pelanggan yang telah menerima produk.</p></div></div>
+    <div class="product-reviews-summary"><div class="review-average"><strong>${count ? average.toLocaleString("id-ID", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : "—"}</strong><span>/ 5</span><p class="product-review-stars" aria-label="Rating rata-rata ${count ? average : "belum tersedia"} dari 5">${count ? "★".repeat(Math.round(average)) + "☆".repeat(5 - Math.round(average)) : "☆☆☆☆☆"}</p><small>${count} ulasan terverifikasi</small></div><div class="review-rating-breakdown">${ratingRows}</div><div class="review-action-panel">${actionMarkup}</div></div>
+    <div class="product-reviews-list">${reviewCards || '<p class="product-reviews-empty">Belum ada ulasan. Jadilah pelanggan pertama yang berbagi pengalaman.</p>'}</div>`;
+
+  const openButton = section.querySelector("#openProductReviewForm");
+  const form = section.querySelector("#productReviewForm");
+  openButton?.addEventListener("click", () => {
+    form.hidden = !form.hidden;
+    if (!form.hidden) section.querySelector("#productReviewComment").focus();
+  });
+  section.querySelectorAll("[data-review-rating]").forEach((button) => button.addEventListener("click", () => {
+    const rating = Number(button.dataset.reviewRating);
+    section.querySelector("#productReviewRating").value = String(rating);
+    section.querySelectorAll("[data-review-rating]").forEach((star) => {
+      const selected = Number(star.dataset.reviewRating) <= rating;
+      star.classList.toggle("is-selected", selected);
+      star.textContent = selected ? "★" : "☆";
+      star.setAttribute("aria-pressed", String(Number(star.dataset.reviewRating) === rating));
+    });
+  }));
+  form?.addEventListener("submit", submitProductReview);
+}
+
+async function loadProductReviews() {
+  const section = detailContainer.querySelector("#productReviews");
+  if (!section || !produkAktif?.id) return;
+  const productId = produkAktif.id;
+  const requestId = ++productReviewRequest;
+  const client = window.urbannSupabaseClient;
+  if (!client) {
+    section.querySelector(".product-reviews-loading").textContent = "Ulasan belum dapat dimuat. Silakan muat ulang halaman.";
+    return;
+  }
+  const { data, error } = await client.rpc("get_product_review_summary", { p_product_id: productId });
+  if (requestId !== productReviewRequest || productId !== produkAktif?.id) return;
+  if (error) {
+    section.querySelector(".product-reviews-loading").textContent = "Ulasan belum dapat dimuat saat ini.";
+    return;
+  }
+  productReviewSummary = data || {};
+  renderProductReviews(productReviewSummary);
+}
+
+async function submitProductReview(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = form.querySelector("#productReviewSubmitStatus");
+  const submitButton = form.querySelector(".review-submit-button");
+  const rating = Number(form.querySelector("#productReviewRating").value);
+  const reviewText = form.querySelector("#productReviewComment").value.trim();
+  if (!rating) {
+    status.textContent = "Pilih rating bintang terlebih dahulu.";
+    return;
+  }
+  submitButton.disabled = true;
+  submitButton.textContent = "Mengirim ulasan…";
+  const { error } = await window.urbannSupabaseClient.rpc("submit_verified_product_review", {
+    p_product_id: produkAktif.id,
+    p_rating: rating,
+    p_review_text: reviewText,
+  });
+  if (error) {
+    status.textContent = error.message || "Ulasan belum berhasil dikirim. Silakan coba lagi.";
+    submitButton.disabled = false;
+    submitButton.textContent = "Kirim ulasan";
+    return;
+  }
+  await loadProductReviews();
+}
 
 function hargaRupiah(nilai) {
   return nilai == null ? "Segera tersedia" : `Rp ${nilai.toLocaleString("id-ID")}`;
@@ -201,7 +323,7 @@ function renderDetail() {
 
   detailContainer.innerHTML = `
     <a class="detail-kembali" href="/index.html#produk">&larr; Kembali ke koleksi</a>
-    <h1 id="namaProduk" class="detail-page-title">${detailEscapeHtml(produkAktif.nama)}</h1>
+    <div class="detail-title-actions"><h1 id="namaProduk" class="detail-page-title">${detailEscapeHtml(produkAktif.nama)}</h1><button class="detail-favorite-toggle" type="button" data-favorite-toggle data-product-id="${detailEscapeHtml(produkAktif.id)}" data-product-name="${detailEscapeHtml(produkAktif.nama)}" aria-label="Simpan ${detailEscapeHtml(produkAktif.nama)} ke favorit" aria-pressed="false">♡ <span>Simpan ke favorit</span></button></div>
 
     <div class="detail-wrapper">
       <div class="detail-galeri">
@@ -310,10 +432,15 @@ function renderDetail() {
         </p>
       </div>
     </div>
+    <section class="product-reviews" id="productReviews" aria-labelledby="productReviewsTitle">
+      <div class="product-reviews-loading"><p class="review-eyebrow">PENGALAMAN PELANGGAN</p><h2 id="productReviewsTitle">Ulasan pembeli</h2><p>Memuat ulasan produk…</p></div>
+    </section>
   `;
 
   renderPhotoSelection();
   pasangEventDetail();
+  window.UrbannFavorites?.render(detailContainer);
+  loadProductReviews();
 }
 
 function renderPhotoSelection() {

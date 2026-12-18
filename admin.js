@@ -5,11 +5,25 @@ const supabaseClient = hasConfig
   : null;
 
 const $ = (selector) => document.querySelector(selector);
+function getAdminPresenceSessionId() {
+  try {
+    const key = "urbann-admin-presence-session";
+    let id = sessionStorage.getItem(key);
+    if (!id) {
+      id = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      sessionStorage.setItem(key, id);
+    }
+    return id;
+  } catch {
+    return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+}
 const state = {
   user: null,
   products: [],
   categories: [],
   orders: [],
+  pendingReviews: [],
   members: [],
   membersTotal: 0,
   membersOffset: 0,
@@ -18,6 +32,12 @@ const state = {
   membersSearchTimer: null,
   ordersFilter: "all",
   orderChannel: null,
+  notificationChannel: null,
+  notifications: [],
+  unreadNotificationCount: 0,
+  notificationFilter: "all",
+  presenceTimer: null,
+  presenceSessionId: getAdminPresenceSessionId(),
   orderRefreshTimer: null,
   orderRefreshPending: false,
   editingOrderId: null,
@@ -190,8 +210,10 @@ function renderSelectedImageFiles() {
 
 function setActiveView(viewName) {
   $("#overviewPage").hidden = viewName !== "overview";
+  $("#notificationsPage").hidden = viewName !== "notifications";
   $("#trafficPage").hidden = viewName !== "traffic";
   $("#ordersPage").hidden = viewName !== "orders";
+  $("#reviewsPage").hidden = viewName !== "reviews";
   $("#membersPage").hidden = viewName !== "members";
   $("#spotlightAdminPage").hidden = viewName !== "spotlight";
   $("#emailCampaignsPage").hidden = viewName !== "email-campaigns";
@@ -206,12 +228,191 @@ function setActiveView(viewName) {
   if (viewName === "affiliates") loadAffiliateAdmin();
   if (viewName === "traffic") loadTrafficReport();
   if (viewName === "orders") loadOrders();
+  if (viewName === "reviews") loadProductReviews();
+  if (viewName === "notifications") loadAdminNotifications();
   if (viewName === "members") loadMembers();
   if (viewName === "spotlight") loadHomepageContent();
   if (viewName === "email-campaigns") {
     loadPromoEmailAudience();
     loadPromoEmailHistory();
   }
+}
+
+function notificationRelativeTime(value) {
+  const elapsedSeconds = Math.round((new Date(value).getTime() - Date.now()) / 1000);
+  const formatter = new Intl.RelativeTimeFormat("id", { numeric: "auto" });
+  if (Math.abs(elapsedSeconds) < 60) return formatter.format(elapsedSeconds, "second");
+  if (Math.abs(elapsedSeconds) < 3600) return formatter.format(Math.round(elapsedSeconds / 60), "minute");
+  if (Math.abs(elapsedSeconds) < 86400) return formatter.format(Math.round(elapsedSeconds / 3600), "hour");
+  return formatter.format(Math.round(elapsedSeconds / 86400), "day");
+}
+
+function updateNotificationBadges() {
+  const unread = state.unreadNotificationCount;
+  $("#markAllNotificationsRead").disabled = unread === 0;
+  ["#notificationBellCount", "#notificationNavCount", "#notificationHeadingCount"].forEach((selector) => {
+    const badge = $(selector);
+    badge.textContent = String(unread);
+    badge.hidden = unread === 0;
+  });
+  $("#adminNotificationBell").setAttribute("aria-label", `Buka notifikasi, ${unread} belum dibaca`);
+}
+
+function renderAdminNotifications() {
+  const container = $("#adminNotificationList");
+  const filter = state.notificationFilter;
+  const rows = state.notifications.filter((notification) => {
+    if (filter === "unread") return !notification.read_at;
+    if (filter === "order") return ["order_new", "payment_paid"].includes(notification.kind);
+    if (filter === "affiliate") return notification.kind === "affiliate_pending";
+    if (filter === "review") return notification.kind === "review_pending";
+    if (filter === "stock") return notification.kind === "stock_low";
+    return true;
+  });
+  $("#adminNotificationEmpty").hidden = rows.length > 0;
+  if (!rows.length) {
+    container.innerHTML = "";
+    return;
+  }
+  const icon = {
+    order_new: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 5V3h8v2M8 10h8M8 14h5"/></svg>',
+    payment_paid: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M8 15h3"/></svg>',
+    affiliate_pending: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.2 2.8-5.5 7-5.5s7 2.3 7 5.5M17 5.5a3.5 3.5 0 0 1 0 6.8M18 15c2.6.6 4 2.2 4 5"/></svg>',
+    review_pending: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9z"/></svg>',
+    stock_low: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 8v9l9 5 9-5V8M12 13v9"/></svg>',
+  };
+  const stateLabel = { order_new: "Baru", payment_paid: "Berhasil", affiliate_pending: "Menunggu", review_pending: "Perlu ditinjau", stock_low: "Stok rendah" };
+  container.innerHTML = rows.map((notification) => `
+    <article class="admin-notification-row${notification.read_at ? " is-read" : " is-unread"}" data-notification-id="${escapeHtml(notification.id)}">
+      <span class="admin-notification-icon is-${escapeHtml(notification.kind)}" aria-hidden="true">${icon[notification.kind] || "•"}</span>
+      <button class="admin-notification-content" type="button" data-notification-open="${escapeHtml(notification.id)}" data-notification-href="${escapeHtml(notification.href)}">
+        <span class="admin-notification-title">${escapeHtml(notification.title)}</span>
+        <span class="admin-notification-state is-${escapeHtml(notification.kind)}">${stateLabel[notification.kind] || "Info"}</span>
+        <span class="admin-notification-message">${escapeHtml(notification.message)}</span>
+        ${notification.email_status === "failed" ? `<span class="admin-notification-email-warning">${Number(notification.email_attempts) >= 3 ? "Email belum terkirim setelah dicoba ulang." : "Email belum terkirim dan akan dicoba ulang."} ${escapeHtml(notification.email_error || "")}</span>` : ""}
+      </button>
+      <time class="admin-notification-time" datetime="${escapeHtml(notification.created_at)}" title="${escapeHtml(new Date(notification.created_at).toLocaleString("id-ID"))}">${escapeHtml(notificationRelativeTime(notification.created_at))}</time>
+      <span class="admin-notification-chevron" aria-hidden="true">›</span>
+    </article>`).join("");
+}
+
+async function loadAdminNotifications() {
+  if (!state.user) return;
+  const [listResult, countResult] = await Promise.all([
+    supabaseClient.from("admin_notifications")
+      .select("id, kind, title, message, href, created_at, read_at, email_status, email_attempts, email_error")
+      .eq("recipient_id", state.user.id).order("created_at", { ascending: false }).limit(100),
+    supabaseClient.from("admin_notifications")
+      .select("id", { count: "exact", head: true }).eq("recipient_id", state.user.id).is("read_at", null),
+  ]);
+  if (listResult.error || countResult.error) {
+    const error = listResult.error || countResult.error;
+    setStatus("#notificationPreferencesStatus", `Notifikasi gagal dimuat: ${error.message}`, true);
+    setStatus("#dashboardStatus", "Inbox notifikasi belum dapat diperbarui. Coba muat ulang dashboard.", true);
+    return;
+  }
+  state.notifications = listResult.data || [];
+  state.unreadNotificationCount = countResult.count || 0;
+  updateNotificationBadges();
+  renderAdminNotifications();
+}
+
+function subscribeToAdminNotifications() {
+  if (!supabaseClient || !state.user) return;
+  if (state.notificationChannel) supabaseClient.removeChannel(state.notificationChannel);
+  state.notificationChannel = supabaseClient.channel(`urbann-admin-notifications-${state.user.id}`)
+    .on("postgres_changes", {
+      event: "*", schema: "public", table: "admin_notifications", filter: `recipient_id=eq.${state.user.id}`,
+    }, () => loadAdminNotifications())
+    .subscribe();
+}
+
+async function heartbeatAdminPresence() {
+  if (!state.user) return;
+  const { error } = await supabaseClient.from("admin_presence").upsert({
+    user_id: state.user.id,
+    session_id: state.presenceSessionId,
+    last_seen_at: new Date().toISOString(),
+  }, { onConflict: "user_id,session_id" });
+  if (error) console.warn("Status online admin belum diperbarui:", error.message);
+}
+
+async function pauseAdminPresence() {
+  if (!state.user) return;
+  const { error } = await supabaseClient.from("admin_presence")
+    .update({ last_seen_at: "2000-01-01T00:00:00.000Z" })
+    .eq("user_id", state.user.id).eq("session_id", state.presenceSessionId);
+  if (error) console.warn("Status offline admin belum diperbarui:", error.message);
+}
+
+async function startAdminPresence() {
+  window.clearInterval(state.presenceTimer);
+  await heartbeatAdminPresence();
+  state.presenceTimer = window.setInterval(heartbeatAdminPresence, 45000);
+}
+
+async function loadAdminNotificationPreferences() {
+  if (!state.user) return;
+  const { data, error } = await supabaseClient.from("admin_notification_preferences")
+    .select("email_when_offline").eq("user_id", state.user.id).maybeSingle();
+  if (error) {
+    setStatus("#notificationPreferencesStatus", `Preferensi gagal dimuat: ${error.message}`, true);
+    return;
+  }
+  $("#emailOfflineNotifications").checked = data?.email_when_offline !== false;
+}
+
+async function saveAdminNotificationPreferences(event) {
+  event.preventDefault();
+  const button = $("#saveNotificationPreferences");
+  button.disabled = true;
+  try {
+    const { error } = await supabaseClient.rpc("admin_set_notification_email_enabled", {
+      p_enabled: $("#emailOfflineNotifications").checked,
+    });
+    if (error) throw error;
+    setStatus("#notificationPreferencesStatus", "Preferensi notifikasi berhasil disimpan.");
+  } catch (error) {
+    setStatus("#notificationPreferencesStatus", `Preferensi belum tersimpan: ${error.message || "terjadi kesalahan."}`, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function markAdminNotificationRead(notificationId) {
+  const notification = state.notifications.find((item) => String(item.id) === String(notificationId));
+  if (!notification || notification.read_at) return;
+  const readAt = new Date().toISOString();
+  const { error } = await supabaseClient.from("admin_notifications")
+    .update({ read_at: readAt }).eq("id", notificationId).eq("recipient_id", state.user.id);
+  if (error) {
+    setStatus("#notificationPreferencesStatus", `Notifikasi belum dapat ditandai dibaca: ${error.message}`, true);
+    return;
+  }
+  notification.read_at = readAt;
+  state.unreadNotificationCount = Math.max(0, state.unreadNotificationCount - 1);
+  updateNotificationBadges();
+  renderAdminNotifications();
+}
+
+async function openAdminNotification(notificationId, href) {
+  await markAdminNotificationRead(notificationId);
+  const view = ({ "#orders": "orders", "#affiliates": "affiliates", "#reviews": "reviews", "#products": "products" })[href];
+  if (view) setActiveView(view);
+}
+
+async function markAllAdminNotificationsRead() {
+  if (!state.user) return;
+  const { error } = await supabaseClient.from("admin_notifications")
+    .update({ read_at: new Date().toISOString() }).eq("recipient_id", state.user.id).is("read_at", null);
+  if (error) {
+    setStatus("#notificationPreferencesStatus", `Notifikasi belum dapat ditandai dibaca: ${error.message}`, true);
+    return;
+  }
+  state.notifications.forEach((notification) => { notification.read_at ||= new Date().toISOString(); });
+  state.unreadNotificationCount = 0;
+  updateNotificationBadges();
+  renderAdminNotifications();
 }
 
 function affiliateStatusText(value) {
@@ -814,9 +1015,73 @@ async function confirmAdmin(user) {
     throw new Error("Akun ini belum mendapat akses admin aktif.");
   }
   showDashboard(user);
+  await startAdminPresence();
+  subscribeToAdminNotifications();
   await Promise.all([loadOverview(), loadProducts(), loadOrders()]);
+  await refreshPendingReviewCount();
   subscribeToOrderChanges();
+  await Promise.all([loadAdminNotifications(), loadAdminNotificationPreferences()]);
+  const requestedView = location.hash.replace(/^#/, "");
+  const allowedViews = ["overview", "notifications", "traffic", "orders", "reviews", "members", "spotlight", "email-campaigns", "products", "affiliates"];
+  if (allowedViews.includes(requestedView)) setActiveView(requestedView);
 }
+
+async function refreshPendingReviewCount() {
+  if (!supabaseClient) return;
+  const { count, error } = await supabaseClient.from("product_reviews")
+    .select("id", { count: "exact", head: true }).eq("status", "pending");
+  if (error) return;
+  const badge = $("#pendingReviewCount");
+  badge.textContent = String(count || 0);
+  badge.hidden = !count;
+}
+
+async function loadProductReviews() {
+  setStatus("#reviewsStatus", "Memuat ulasan yang menunggu persetujuan…");
+  const { data, error } = await supabaseClient.from("product_reviews")
+    .select("id, reviewer_display_name, rating, review_text, created_at, products(name), order_items(color_name, size_name), orders(order_number)")
+    .eq("status", "pending").order("created_at", { ascending: true }).limit(100);
+  if (error) {
+    setStatus("#reviewsStatus", `Ulasan gagal dimuat: ${error.message}`, true);
+    return;
+  }
+  state.pendingReviews = data || [];
+  $("#pendingReviewsBody").innerHTML = state.pendingReviews.map((review) => `
+    <tr>
+      <td><strong>${escapeHtml(review.products?.name || "Produk")}</strong><br><span>${escapeHtml(review.order_items?.color_name || "—")} · ${escapeHtml(review.order_items?.size_name || "—")}</span></td>
+      <td>${escapeHtml(review.reviewer_display_name)}<br><span>Pembelian terverifikasi</span></td>
+      <td><strong class="moderation-rating">${"★".repeat(Number(review.rating))}${"☆".repeat(5 - Number(review.rating))}</strong></td>
+      <td class="moderation-review-text">${escapeHtml(review.review_text)}</td>
+      <td>${escapeHtml(review.orders?.order_number || "—")}</td>
+      <td>${escapeHtml(formatDate(review.created_at))}</td>
+      <td><div class="review-moderation-actions"><button class="button button-small button-primary" type="button" data-moderate-review="${escapeHtml(review.id)}" data-review-decision="approved">Setujui</button><button class="button button-small button-quiet" type="button" data-moderate-review="${escapeHtml(review.id)}" data-review-decision="rejected">Tolak</button></div></td>
+    </tr>`).join("");
+  $("#pendingReviewsEmpty").hidden = state.pendingReviews.length > 0;
+  setStatus("#reviewsStatus", `${state.pendingReviews.length} ulasan menunggu persetujuan.`);
+  await refreshPendingReviewCount();
+}
+
+async function moderateProductReview(reviewId, decision, button) {
+  if (!state.pendingReviews.some((review) => review.id === reviewId)) return;
+  button.disabled = true;
+  const { error } = await supabaseClient.from("product_reviews").update({
+    status: decision,
+    reviewed_at: new Date().toISOString(),
+    reviewed_by: state.user.id,
+  }).eq("id", reviewId).eq("status", "pending");
+  if (error) {
+    button.disabled = false;
+    setStatus("#reviewsStatus", `Ulasan belum berhasil diperbarui: ${error.message}`, true);
+    return;
+  }
+  await loadProductReviews();
+}
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-moderate-review]");
+  if (!button) return;
+  moderateProductReview(button.dataset.moderateReview, button.dataset.reviewDecision, button);
+});
 
 function subscribeToOrderChanges() {
   if (!supabaseClient) return;
@@ -2004,6 +2269,10 @@ async function handleAdminPasswordRecovery() {
 }
 
 async function handleLogout() {
+  window.clearInterval(state.presenceTimer);
+  await pauseAdminPresence();
+  if (state.notificationChannel) supabaseClient.removeChannel(state.notificationChannel);
+  state.notificationChannel = null;
   await supabaseClient.auth.signOut();
   state.user = null;
   showLogin("Anda sudah keluar.");
@@ -2114,6 +2383,7 @@ $("#refreshOrdersButton").addEventListener("click", async () => {
   }
 });
 $("#refreshMembersButton").addEventListener("click", loadMembers);
+$("#refreshReviewsButton").addEventListener("click", loadProductReviews);
 $("#refreshPromoAudienceButton").addEventListener("click", loadPromoEmailAudience);
 $("#sendPromoCampaignButton").addEventListener("click", sendPromoCampaign);
 $("#promoEmailImageFile").addEventListener("change", handlePromoEmailImageChange);
@@ -2182,6 +2452,29 @@ $("#orderModal").addEventListener("click", (event) => {
 document.querySelectorAll("[data-admin-view]").forEach((button) => {
   button.addEventListener("click", () => setActiveView(button.dataset.adminView));
 });
+document.querySelectorAll("[data-notification-filter]").forEach((button) => {
+  button.addEventListener("click", () => {
+    state.notificationFilter = button.dataset.notificationFilter;
+    document.querySelectorAll("[data-notification-filter]").forEach((filterButton) => {
+      const active = filterButton === button;
+      filterButton.classList.toggle("is-active", active);
+      filterButton.setAttribute("aria-pressed", String(active));
+    });
+    renderAdminNotifications();
+  });
+});
+$("#adminNotificationList").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-notification-open]");
+  if (button) openAdminNotification(button.dataset.notificationOpen, button.dataset.notificationHref);
+});
+$("#markAllNotificationsRead").addEventListener("click", markAllAdminNotificationsRead);
+$("#notificationPreferencesForm").addEventListener("submit", saveAdminNotificationPreferences);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") heartbeatAdminPresence();
+  else pauseAdminPresence();
+});
+window.addEventListener("focus", heartbeatAdminPresence);
+window.addEventListener("pagehide", pauseAdminPresence);
 $("#categoryForm").addEventListener("submit", saveCategory);
 $("#categoryManagerList").addEventListener("click", (event) => {
   const renameButton = event.target.closest("[data-edit-category]");

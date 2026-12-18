@@ -24,3 +24,6 @@ verify_jwt = false
 
 [functions.customer-order-invoice]
 verify_jwt = false
+
+[functions.admin-notifications-email]
+verify_jwt = false

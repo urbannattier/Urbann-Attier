@@ -8,10 +8,10 @@
     <title>Akun Pelanggan | Urbann Attier</title>
     <meta name="description" content="Daftar atau masuk ke akun pelanggan Urbann Attier." />
     <link rel="icon" type="image/x-icon" href="assets/Urban Attier.jpg" />
-    <link rel="stylesheet" href="akun.css?v=20261215-medal-celebration" />
+    <link rel="stylesheet" href="akun.css?v=20261216-order-history" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="akun.js?v=20261215-member-benefits" defer></script>
+    <script src="akun.js?v=20261216-order-history" defer></script>
   </head>
   <body class="account-body">
     <main class="account-shell">
@@ -110,6 +110,22 @@
             <p class="member-since" id="memberSince"></p>
             <div class="member-token-card"><div><span class="account-eyebrow">TOKEN DISKON TERSISA</span><strong id="discountTokensRemaining">—</strong><span>dari 5 token</span></div><div class="member-token-breakdown"><p><strong id="discountTokensUsed">0</strong> sudah terpakai</p><p><strong id="discountTokensReserved">0</strong> ditahan pesanan berjalan</p></div></div>
             <p class="member-token-note">Satu token digunakan untuk satu pesanan yang memenuhi syarat diskon member. Token yang ditahan akan kembali jika pesanan dibatalkan atau tidak dibayar.</p>
+          </section>
+          <section class="account-profile-section order-history" aria-labelledby="orderHistoryTitle">
+            <div class="order-history-heading">
+              <div><p class="account-eyebrow">BELANJA ANDA</p><h2 id="orderHistoryTitle">Riwayat pesanan</h2></div>
+              <a class="order-history-shop" href="index.html#produk">Jelajahi koleksi</a>
+            </div>
+            <p class="account-section-intro">Pantau status pesanan dan buka invoice untuk melihat rincian serta pelacakan.</p>
+            <div class="order-history-filters" role="group" aria-label="Filter riwayat pesanan">
+              <button type="button" class="is-active" data-order-filter="all" aria-pressed="true">Semua</button>
+              <button type="button" data-order-filter="pending" aria-pressed="false">Menunggu</button>
+              <button type="button" data-order-filter="processing" aria-pressed="false">Diproses</button>
+              <button type="button" data-order-filter="shipped" aria-pressed="false">Dikirim</button>
+              <button type="button" data-order-filter="completed" aria-pressed="false">Selesai</button>
+            </div>
+            <p class="order-history-status" id="orderHistoryStatus" role="status" aria-live="polite">Memuat pesanan…</p>
+            <div class="order-history-list" id="orderHistoryList"></div>
           </section>
           <section class="account-profile-section" aria-labelledby="profileDetailsTitle">
             <h2 id="profileDetailsTitle">Informasi profil</h2>

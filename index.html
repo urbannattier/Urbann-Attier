@@ -46,7 +46,7 @@
   </script>
 
   <link rel="icon" type="image/x-icon" href="assets/Urban Attier.jpg" />
-  <link rel="stylesheet" href="style.css?v=20261217-member-cta" />
+  <link rel="stylesheet" href="style.css?v=20261217-navbar-draft-c-v4" />
   <script src="analytics.js"></script>
 </head>
 
@@ -172,27 +172,26 @@
         </li>
         <li><a href="#tentang-kami">Tentang Kami</a></li>
         <li><a href="#kontak">Kontak</a></li>
-        <li><a class="nav-affiliate-link" href="affiliate.html?mode=register">Daftar Affiliate</a></li>
-        <li class="nav-member-item"><a class="nav-member-cta" data-member-nav href="akun.html?mode=register">DAFTAR</a></li>
+        <li><a class="nav-affiliate-link" data-affiliate-nav href="affiliate.html?mode=register" aria-label="Daftar program affiliate">Daftar Affiliate</a></li>
       </ul>
-      <form class="nav-search" id="productSearch" role="search">
-        <label class="sr-only" for="productSearchInput">Cari produk</label>
-        <input id="productSearchInput" name="q" type="search" placeholder="Cari produk..." autocomplete="off" />
-        <button type="submit" aria-label="Cari produk">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="10.8" cy="10.8" r="6.8"></circle>
-            <path d="m16 16 5 5"></path>
-          </svg>
-        </button>
-      </form>
-      <a class="nav-cart" href="keranjang.html" aria-label="Buka keranjang, 0 barang">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 4h2l2.2 10.1a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 1.9-1.4L21 8H6"></path>
-          <circle cx="10" cy="20" r="1"></circle>
-          <circle cx="18" cy="20" r="1"></circle>
-        </svg>
-        <span>Keranjang</span><span class="nav-cart-count" data-cart-count>0</span>
-      </a>
+      <div class="nav-actions">
+        <form class="nav-search" id="productSearch" role="search">
+          <label class="sr-only" for="productSearchInput">Cari produk</label>
+          <input id="productSearchInput" name="q" type="search" placeholder="Cari produk..." autocomplete="off" />
+          <button type="button" data-search-toggle aria-label="Buka pencarian" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
+          </button>
+        </form>
+        <a class="nav-favorites" href="favorit.html" aria-label="Buka produk favorit, 0 produk">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.7c0 5.1-8.8 11-8.8 11s-8.8-5.9-8.8-11A4.7 4.7 0 0 1 12 6.5a4.7 4.7 0 0 1 8.8 2.2Z"></path></svg>
+          <span class="sr-only">Favorit</span><span class="nav-favorites-count" data-favorites-count>0</span>
+        </a>
+        <a class="nav-member-cta" data-member-nav href="akun.html?mode=register">DAFTAR</a>
+        <a class="nav-cart" href="keranjang.html" aria-label="Buka keranjang, 0 barang">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.2 10.1a2 2 0 0 0 2 1.6h8.4a2 2 0 0 0 1.9-1.4L21 8H6"></path><circle cx="10" cy="20" r="1"></circle><circle cx="18" cy="20" r="1"></circle></svg>
+          <span class="sr-only">Keranjang</span><span class="nav-cart-count" data-cart-count>0</span>
+        </a>
+      </div>
     </div>
 
     <button class="hamburger-btn" type="button" aria-label="Buka menu" aria-expanded="false" aria-controls="navContent">
@@ -201,6 +200,7 @@
       <span class="bar"></span>
     </button>
   </nav>
+  <button class="nav-backdrop" type="button" id="navBackdrop" aria-label="Tutup menu" tabindex="-1"></button>
 
   <!-- SOROTAN PRODUK DAN PROMO -->
   <section class="spotlight-section" id="sorotan" aria-labelledby="spotlightTitle">
@@ -213,6 +213,7 @@
       <div class="spotlight-tabs" role="tablist" aria-label="Sorotan toko">
         <button class="spotlight-tab is-active" id="spotlightTabNew" type="button" role="tab" aria-selected="true" aria-controls="spotlightPanel" data-spotlight-tab="new">Produk baru</button>
         <button class="spotlight-tab" id="spotlightTabBest" type="button" role="tab" aria-selected="false" aria-controls="spotlightPanel" data-spotlight-tab="best">Terlaris</button>
+        <button class="spotlight-tab" id="spotlightTabFavorites" type="button" role="tab" aria-selected="false" aria-controls="spotlightPanel" data-spotlight-tab="favorites">Produk Terfavorit</button>
         <button class="spotlight-tab" id="spotlightTabPromo" type="button" role="tab" aria-selected="false" aria-controls="spotlightPanel" data-spotlight-tab="promo">Promo member</button>
       </div>
       <div class="spotlight-panel" id="spotlightPanel" role="tabpanel" aria-labelledby="spotlightTabNew" tabindex="0">
@@ -539,7 +540,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="main.js?v=20261217-member-nav"></script>
+  <script src="main.js?v=20261217-navbar-draft-c-v4"></script>
+  <script src="favorites.js?v=20261217-product-favorites"></script>
   <script src="cart-store.js"></script>
   <script src="welcome.js?v=20261216-member-affiliate-eligibility"></script>
 </body>

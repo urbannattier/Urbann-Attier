@@ -17,6 +17,10 @@ const profileStatus = document.getElementById("profileStatus");
 const loginButton = document.getElementById("loginButton");
 const registerButton = document.getElementById("registerButton");
 const memberCelebration = document.getElementById("memberCelebration");
+const orderHistoryList = document.getElementById("orderHistoryList");
+const orderHistoryStatus = document.getElementById("orderHistoryStatus");
+let customerOrders = [];
+let activeOrderFilter = "all";
 
 document.querySelectorAll("[data-password-toggle]").forEach((toggle) => {
   const input = document.getElementById(toggle.dataset.passwordToggle);
@@ -43,6 +47,100 @@ function setStatus(element, message = "", isError = false) {
   if (!element) return;
   element.textContent = message;
   element.classList.toggle("is-error", isError);
+}
+
+function formatAccountMoney(value) {
+  const amount = Number(value);
+  return Number.isFinite(amount)
+    ? new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(amount)
+    : "—";
+}
+
+function formatAccountDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Tanggal tidak tersedia" : new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(date);
+}
+
+function orderHistoryState(order) {
+  if (order.status === "cancelled") return { key: "cancelled", label: "Dibatalkan" };
+  if (order.status === "completed" || order.shipping_status === "delivered") return { key: "completed", label: "Selesai" };
+  if (order.status === "shipped" || order.shipping_status === "shipped") return { key: "shipped", label: "Dikirim" };
+  if (["paid", "processing"].includes(order.status) || order.payment_status === "paid") return { key: "processing", label: "Diproses" };
+  return { key: "pending", label: "Menunggu pembayaran" };
+}
+
+function renderCustomerOrders() {
+  if (!orderHistoryList) return;
+  const visibleOrders = activeOrderFilter === "all"
+    ? customerOrders
+    : customerOrders.filter((order) => orderHistoryState(order).key === activeOrderFilter);
+
+  orderHistoryList.replaceChildren();
+  if (!visibleOrders.length) {
+    const empty = document.createElement("div");
+    empty.className = "order-history-empty";
+    empty.innerHTML = `<span aria-hidden="true">✧</span><strong>${customerOrders.length ? "Belum ada pesanan dalam kategori ini" : "Belum ada pesanan"}</strong><p>${customerOrders.length ? "Coba pilih kategori lain untuk melihat pesanan Anda." : "Pesanan yang Anda buat akan tampil di sini."}</p>`;
+    orderHistoryList.append(empty);
+    return;
+  }
+
+  visibleOrders.forEach((order) => {
+    const state = orderHistoryState(order);
+    const card = document.createElement("article");
+    card.className = "order-history-card";
+    const title = document.createElement("div");
+    title.className = "order-history-card-heading";
+    const summary = document.createElement("div");
+    summary.className = "order-history-summary";
+    summary.innerHTML = `<span class="account-eyebrow">PESANAN</span><strong></strong><span></span>`;
+    summary.querySelector("strong").textContent = order.order_number || "Nomor pesanan —";
+    summary.querySelector("span:last-child").textContent = formatAccountDate(order.created_at);
+    const badge = document.createElement("span");
+    badge.className = `order-history-badge is-${state.key}`;
+    badge.textContent = state.label;
+    title.append(summary, badge);
+
+    const footer = document.createElement("div");
+    footer.className = "order-history-card-footer";
+    const total = document.createElement("div");
+    total.innerHTML = '<span>Total pembayaran</span><strong></strong>';
+    total.querySelector("strong").textContent = formatAccountMoney(order.total_amount);
+    footer.append(total);
+
+    if (order.customer_invoice_token) {
+      const invoiceLink = document.createElement("a");
+      invoiceLink.className = "order-history-invoice";
+      invoiceLink.href = `invoice.html?token=${encodeURIComponent(order.customer_invoice_token)}`;
+      invoiceLink.textContent = "Invoice & pelacakan →";
+      footer.append(invoiceLink);
+    }
+    card.append(title, footer);
+    orderHistoryList.append(card);
+  });
+}
+
+async function loadCustomerOrders(userId) {
+  if (!orderHistoryList || !orderHistoryStatus) return;
+  orderHistoryStatus.textContent = "Memuat pesanan…";
+  const { data, error } = await accountClient
+    .from("orders")
+    .select("id, order_number, status, payment_status, shipping_status, total_amount, created_at, customer_invoice_token")
+    .eq("customer_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) {
+    customerOrders = [];
+    orderHistoryStatus.textContent = "Riwayat pesanan belum dapat dimuat. Silakan coba muat ulang halaman.";
+    orderHistoryStatus.classList.add("is-error");
+    renderCustomerOrders();
+    return;
+  }
+
+  customerOrders = data || [];
+  orderHistoryStatus.textContent = customerOrders.length ? `${customerOrders.length} pesanan terbaru` : "";
+  orderHistoryStatus.classList.remove("is-error");
+  renderCustomerOrders();
 }
 
 function getAccountRedirect(mode = "verified") {
@@ -155,7 +253,20 @@ async function loadCustomerProfile(session) {
         : "Masa benefit diskon ini telah berakhir."
     : "";
   setStatus(profileStatus);
+  await loadCustomerOrders(session.user.id);
 }
+
+document.querySelectorAll("[data-order-filter]").forEach((button) => {
+  button.addEventListener("click", () => {
+    activeOrderFilter = button.dataset.orderFilter;
+    document.querySelectorAll("[data-order-filter]").forEach((filterButton) => {
+      const selected = filterButton === button;
+      filterButton.classList.toggle("is-active", selected);
+      filterButton.setAttribute("aria-pressed", String(selected));
+    });
+    renderCustomerOrders();
+  });
+});
 
 async function handleAuthState(event, session) {
   const requestedMode = new URLSearchParams(window.location.search).get("mode");

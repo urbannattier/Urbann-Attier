@@ -7,10 +7,10 @@
     <meta name="theme-color" content="#181715" />
     <title>Dashboard Admin | Urbann Attier</title>
     <link rel="icon" type="image/x-icon" href="assets/Urban Attier.jpg" />
-    <link rel="stylesheet" href="admin.css" />
+    <link rel="stylesheet" href="admin.css?v=20261217-admin-sidebar-notifications-v1" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="admin.js?v=20261215-member-benefits" defer></script>
+    <script src="admin.js?v=20261217-admin-sidebar-notifications-v1" defer></script>
   </head>
   <body class="admin-body">
     <main class="admin-shell">
@@ -35,30 +35,72 @@
       </section>
 
       <section class="dashboard-view" id="dashboardView" hidden>
-        <header class="dashboard-header">
-          <a class="admin-brand" href="index.html">
-            <img src="assets/urban attier tf.png" alt="logo" />
-            <span>Urbann Attier</span>
+        <aside class="dashboard-sidebar" aria-label="Navigasi dashboard">
+          <a class="admin-sidebar-brand" href="index.html" aria-label="Kembali ke Urbann Attier">
+            <span class="admin-brand-monogram" aria-hidden="true">UA</span>
+            <span class="admin-brand-name">URBANN ATTIER<small>MODEST FASHION BOUTIQUE</small></span>
           </a>
+          <p class="sidebar-caption">MENU TOKO</p>
+          <nav class="admin-nav" aria-label="Menu dashboard">
+            <button class="admin-nav-button is-active" type="button" data-admin-view="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Ringkasan</span></button>
+            <button class="admin-nav-button" type="button" data-admin-view="orders"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 5V3h8v2M8 10h8M8 14h5"/></svg><span>Pesanan</span></button>
+            <button class="admin-nav-button" type="button" data-admin-view="products"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 8v9l9 5 9-5V8M12 13v9"/></svg><span>Produk &amp; stok</span></button>
+            <button class="admin-nav-button" type="button" data-admin-view="affiliates"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.2 2.8-5.5 7-5.5s7 2.3 7 5.5M17 5.5a3.5 3.5 0 0 1 0 6.8M18 15c2.6.6 4 2.2 4 5"/></svg><span>Affiliate</span></button>
+            <button class="admin-nav-button" type="button" data-admin-view="reviews"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.4-5.7-3-5.7 3 1.1-6.4-4.6-4.5 6.4-.9z"/></svg><span>Ulasan</span><span class="admin-nav-count" id="pendingReviewCount" hidden>0</span></button>
+            <button class="admin-nav-button" type="button" data-admin-view="notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span>Notifikasi</span><span class="admin-nav-count" id="notificationNavCount" hidden>0</span></button>
+            <button class="admin-nav-button" type="button" data-admin-view="members"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.2 2.8-5.5 7-5.5s7 2.3 7 5.5M17 11a3 3 0 1 0 0-6M18 15c2.6.6 4 2.2 4 5"/></svg><span>Data member</span></button>
+            <button class="admin-nav-button" type="button" data-admin-view="traffic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 17l5-5 3 2 6-8M16 6h3v3"/></svg><span>Sumber trafik</span></button>
+            <button class="admin-nav-button" type="button" data-admin-view="spotlight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l1 2.5 2.5 1-2.5 1L19 23l-1-2.5-2.5-1 2.5-1z"/></svg><span>Sorotan &amp; promo</span></button>
+            <button class="admin-nav-button" type="button" data-admin-view="email-campaigns"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><span>Email promo</span></button>
+          </nav>
+          <p class="sidebar-footer">Ruang kerja admin<br /><strong>Urbann Attier</strong></p>
+        </aside>
+        <div class="dashboard-main">
+        <header class="dashboard-header">
+          <div class="dashboard-header-label"><span class="admin-badge">AREA ADMIN</span><span>Pengelolaan toko</span></div>
           <div class="admin-header-actions">
-            <span class="admin-badge">Admin</span>
-            <button class="button button-quiet" id="openEmailSettingsButton" type="button">Ganti email</button>
+            <button class="admin-notification-bell" id="adminNotificationBell" type="button" data-admin-view="notifications" aria-label="Buka notifikasi, 0 belum dibaca">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21h4"></path></svg><span class="sr-only">Notifikasi</span><span class="admin-nav-count" id="notificationBellCount" hidden>0</span>
+            </button>
+            <div class="admin-profile-chip"><span class="admin-profile-avatar" aria-hidden="true">UA</span><span><strong>Admin UA</strong><small>Urbann Attier</small></span></div>
+            <button class="button button-quiet" id="openEmailSettingsButton" type="button">Pengaturan email</button>
             <button class="button button-quiet" id="logoutButton" type="button">Keluar</button>
           </div>
         </header>
 
         <div class="dashboard-content">
-          <nav class="admin-nav" aria-label="Menu dashboard">
-            <button class="admin-nav-button is-active" type="button" data-admin-view="overview">Ringkasan</button>
-            <button class="admin-nav-button" type="button" data-admin-view="traffic">Sumber trafik</button>
-            <button class="admin-nav-button" type="button" data-admin-view="orders">Pesanan</button>
-            <button class="admin-nav-button" type="button" data-admin-view="members">Data member</button>
-            <button class="admin-nav-button" type="button" data-admin-view="spotlight">Sorotan &amp; promo</button>
-            <button class="admin-nav-button" type="button" data-admin-view="email-campaigns">Email promo</button>
-            <button class="admin-nav-button" type="button" data-admin-view="products">Produk &amp; stok</button>
-            <button class="admin-nav-button" type="button" data-admin-view="affiliates">Affiliate</button>
-          </nav>
           <p class="dashboard-status" id="dashboardStatus" role="status" aria-live="polite"></p>
+
+          <section class="admin-page" id="notificationsPage" hidden>
+            <div class="page-heading notification-page-heading">
+              <div><p class="eyebrow">AKTIVITAS TOKO</p><h1>Notifikasi <span class="notification-heading-count" id="notificationHeadingCount" hidden>0</span></h1><p class="dashboard-welcome">Pantau kejadian penting dan tindakan yang perlu dilakukan.</p></div>
+              <button class="button button-quiet" id="markAllNotificationsRead" type="button">Tandai semua dibaca</button>
+            </div>
+            <div class="notification-filters" role="group" aria-label="Filter notifikasi">
+              <button class="notification-filter is-active" type="button" data-notification-filter="all" aria-pressed="true">Semua</button>
+              <button class="notification-filter" type="button" data-notification-filter="unread" aria-pressed="false">Belum dibaca</button>
+              <button class="notification-filter" type="button" data-notification-filter="order" aria-pressed="false">Pesanan</button>
+              <button class="notification-filter" type="button" data-notification-filter="affiliate" aria-pressed="false">Affiliate</button>
+              <button class="notification-filter" type="button" data-notification-filter="review" aria-pressed="false">Ulasan</button>
+              <button class="notification-filter" type="button" data-notification-filter="stock" aria-pressed="false">Stok</button>
+            </div>
+            <div class="notification-layout">
+              <section class="panel notification-inbox" aria-label="Daftar notifikasi">
+                <div class="notification-list" id="adminNotificationList" aria-live="polite"><p class="empty-state">Memuat notifikasi…</p></div>
+                <p class="empty-state" id="adminNotificationEmpty" hidden>Belum ada notifikasi untuk filter ini.</p>
+              </section>
+              <aside class="panel notification-preferences" aria-labelledby="notificationPreferencesTitle">
+                <p class="eyebrow">PENGATURAN</p><h2 id="notificationPreferencesTitle">Preferensi notifikasi</h2>
+                <div class="notification-preference-row"><span class="notification-preference-icon" aria-hidden="true">▣</span><div><strong>Notifikasi dashboard</strong><p>Selalu aktif saat Anda menggunakan dashboard.</p></div><span class="notification-enabled-pill">Aktif</span></div>
+                <form id="notificationPreferencesForm">
+                  <label class="notification-email-toggle" for="emailOfflineNotifications"><span class="notification-preference-icon" aria-hidden="true">✉</span><span><strong>Email saat offline</strong><small>Email dikirim untuk kejadian penting ketika Anda offline.</small></span><input id="emailOfflineNotifications" type="checkbox" checked></label>
+                  <p class="notification-stock-note">Stok menipis hanya menampilkan notifikasi di dashboard.</p>
+                  <button class="button button-primary" id="saveNotificationPreferences" type="submit">Simpan preferensi</button>
+                  <p class="products-status" id="notificationPreferencesStatus" role="status" aria-live="polite"></p>
+                </form>
+              </aside>
+            </div>
+          </section>
 
           <section class="admin-page" id="overviewPage">
             <div class="page-heading">
@@ -201,6 +243,22 @@
                 </table>
               </div>
               <p class="empty-state" id="ordersPageEmpty" hidden>Belum ada pesanan yang tersimpan.</p>
+            </section>
+          </section>
+
+          <section class="admin-page" id="reviewsPage" hidden>
+            <div class="page-heading">
+              <div><p class="eyebrow">PENGALAMAN PELANGGAN</p><h1>Ulasan pembeli</h1><p class="dashboard-welcome">Periksa ulasan dari pembeli terverifikasi sebelum ditampilkan di halaman produk.</p></div>
+              <button class="button button-quiet" id="refreshReviewsButton" type="button">Muat ulang ulasan</button>
+            </div>
+            <p class="products-status" id="reviewsStatus" role="status" aria-live="polite"></p>
+            <section class="panel product-panel" aria-labelledby="pendingReviewsTitle">
+              <div class="panel-heading"><div><p class="eyebrow">ANTREAN MODERASI</p><h2 id="pendingReviewsTitle">Menunggu persetujuan</h2></div></div>
+              <div class="table-scroll"><table class="orders-table review-moderation-table">
+                <thead><tr><th>Produk / varian</th><th>Pembeli</th><th>Rating</th><th>Ulasan</th><th>Pesanan</th><th>Tanggal</th><th>Tindakan</th></tr></thead>
+                <tbody id="pendingReviewsBody"></tbody>
+              </table></div>
+              <p class="empty-state" id="pendingReviewsEmpty" hidden>Belum ada ulasan yang menunggu persetujuan.</p>
             </section>
           </section>
 
@@ -379,6 +437,7 @@
             <section class="panel product-panel"><div class="panel-heading"><div><p class="eyebrow">PESANAN TERATRIBUSI</p><h2>Komisi terbaru</h2></div></div><div class="table-scroll"><table class="orders-table"><thead><tr><th>Waktu</th><th>Affiliate</th><th>Pesanan</th><th>Nilai produk</th><th>Komisi</th><th>Status</th></tr></thead><tbody id="affiliateCommissionsBody"></tbody></table></div></section>
             <section class="panel product-panel"><div class="panel-heading"><div><p class="eyebrow">INSENTIF BULANAN</p><h2>Bonus target 500 pcs</h2></div></div><div class="table-scroll"><table class="orders-table"><thead><tr><th>Bulan</th><th>Affiliate</th><th>Unit valid</th><th>Bonus</th><th>Status</th></tr></thead><tbody id="affiliateBonusesBody"></tbody></table></div><p class="empty-state" id="affiliateBonusesEmpty" hidden>Belum ada bonus bulanan.</p></section>
           </section>
+        </div>
         </div>
       </section>
 

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f8f5f1" />
+    <title>Favorit Saya | Urbann Attier</title>
+    <meta name="description" content="Lihat produk Urbann Attier yang Anda simpan sebagai favorit." />
+    <link rel="icon" type="image/x-icon" href="assets/Urban Attier.jpg" />
+    <link rel="stylesheet" href="favorit.css?v=20261217-product-favorites" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
+    <script src="main.js?v=20261217-product-favorites"></script>
+    <script src="favorites.js?v=20261217-product-favorites"></script>
+    <script src="favorit.js?v=20261217-product-favorites" defer></script>
+  </head>
+  <body class="favorites-page">
+    <main class="favorites-shell">
+      <a class="favorites-back" href="index.html#produk">&larr; Kembali ke koleksi</a>
+      <header class="favorites-heading">
+        <p class="favorites-eyebrow">KOLEKSI PILIHAN ANDA</p>
+        <h1>Favorit Saya</h1>
+        <p>Simpan produk yang Anda suka agar mudah ditemukan kembali.</p>
+      </header>
+      <p class="favorites-sync-note" id="favoritesSyncNote" role="status" aria-live="polite">Memuat produk favorit…</p>
+      <section class="favorites-grid" id="favoritesGrid" aria-label="Daftar produk favorit"></section>
+    </main>
+  </body>
+</html>

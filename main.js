@@ -18,6 +18,10 @@ if (!onAccountPage && isPasswordRecoveryRedirect) {
 
 const hamburger = document.querySelector(".hamburger-btn");
 const navLinks = document.querySelector(".nav-links");
+const navBackdrop = document.querySelector("#navBackdrop");
+const navSearch = document.querySelector(".nav-search");
+const navSearchInput = document.querySelector("#productSearchInput");
+const navSearchToggle = document.querySelector("[data-search-toggle]");
 const navCategoryItem = document.querySelector(".nav-category-item");
 const navCategoryMenu = document.querySelector("#navCategoryMenu");
 let BIAYA_PENGEMASAN = 2000;
@@ -54,10 +58,47 @@ if (hamburger && navLinks) {
   closeMobileNavigation = () => setMenuOpen(false);
 
   hamburger.addEventListener("click", () => setMenuOpen(hamburger.getAttribute("aria-expanded") !== "true"));
+  navBackdrop?.addEventListener("click", closeMobileNavigation);
   navContent?.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => setMenuOpen(false)));
   document.addEventListener("keydown", (event) => { if (event.key === "Escape") setMenuOpen(false); });
   window.addEventListener("resize", () => { if (window.innerWidth > 1020) setMenuOpen(false); });
 }
+
+navSearchToggle?.addEventListener("click", () => {
+  const isMobileMenu = window.matchMedia("(max-width: 1020px)").matches;
+  const isOpen = navSearch?.classList.contains("is-open");
+  if (isMobileMenu) {
+    if (navSearchInput?.value.trim()) navSearch?.requestSubmit();
+    else navSearchInput?.focus();
+    return;
+  }
+  if (!isOpen) {
+    navSearch?.classList.add("is-open");
+    navSearchToggle.setAttribute("aria-expanded", "true");
+    navSearchToggle.setAttribute("aria-label", "Cari produk");
+    navSearchInput?.focus();
+    return;
+  }
+  if (navSearchInput?.value.trim()) navSearch?.requestSubmit();
+  else {
+    navSearch.classList.remove("is-open");
+    navSearchToggle.setAttribute("aria-expanded", "false");
+    navSearchToggle.setAttribute("aria-label", "Buka pencarian");
+    navSearchInput?.blur();
+  }
+});
+navSearchInput?.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    navSearch?.requestSubmit();
+  }
+  if (event.key === "Escape") {
+    navSearch?.classList.remove("is-open");
+    navSearchToggle?.setAttribute("aria-expanded", "false");
+    navSearchToggle?.setAttribute("aria-label", "Buka pencarian");
+    navSearchInput.blur();
+  }
+});
 
 const navbar = document.querySelector(".navbar");
 const updateNavbarScroll = () => navbar?.classList.toggle("is-scrolled", window.scrollY > 24);
@@ -74,11 +115,14 @@ let publicSupabaseClient = null;
 let catalogReloadTimer = null;
 let bestsellerProductIds = [];
 let bestsellerLoadFailed = false;
+let favoriteProductIds = [];
+let favoriteProductsLoadFailed = false;
 let activeSpotlight = "new";
 let homepageSpotlightSettings = null;
 let catalogCategories = [];
 let activeProductCategoryId = "all";
 let memberNavigationSubscription = null;
+let affiliateNavigationRequestId = 0;
 
 function updateMemberNavigation(session) {
   const memberLink = document.querySelector("[data-member-nav]");
@@ -91,13 +135,63 @@ function updateMemberNavigation(session) {
   memberLink.setAttribute("aria-label", isSignedIn ? "Buka akun member Anda" : "Daftar sebagai member");
 }
 
+function setAffiliateNavigationLabel(link, label, href, state = "") {
+  link.textContent = label;
+  link.href = href;
+  link.classList.toggle("is-affiliate-account", state === "approved");
+  link.classList.toggle("is-affiliate-pending", state === "pending");
+  link.setAttribute("aria-label", label === "Daftar Affiliate"
+    ? "Daftar program affiliate"
+    : label === "Status Affiliate" ? "Lihat status pengajuan affiliate" : "Buka akun affiliate");
+}
+
+async function updateAffiliateNavigation(session, client) {
+  const link = document.querySelector("[data-affiliate-nav]");
+  if (!link) return;
+  const requestId = ++affiliateNavigationRequestId;
+  if (!session?.user) {
+    setAffiliateNavigationLabel(link, "Daftar Affiliate", "affiliate.html?mode=register");
+    return;
+  }
+
+  try {
+    const { data, error } = await client.rpc("get_affiliate_dashboard");
+    if (requestId !== affiliateNavigationRequestId) return;
+    if (error) throw error;
+    const applicationStatus = data?.application_status || "not_applied";
+    if (applicationStatus === "not_applied") {
+      setAffiliateNavigationLabel(link, "Daftar Affiliate", "affiliate.html?mode=register");
+    } else if (applicationStatus === "approved") {
+      setAffiliateNavigationLabel(link, "Akun Affiliate", "affiliate.html", "approved");
+    } else {
+      setAffiliateNavigationLabel(link, "Status Affiliate", "affiliate.html", applicationStatus);
+    }
+  } catch (error) {
+    if (requestId !== affiliateNavigationRequestId) return;
+    console.warn("Status affiliate pada navbar belum dapat dimuat:", error.message);
+    setAffiliateNavigationLabel(link, "Daftar Affiliate", "affiliate.html?mode=register");
+  }
+}
+
 function configureMemberNavigation(client) {
-  if (!client || memberNavigationSubscription || !document.querySelector("[data-member-nav]")) return;
+  if (!client || memberNavigationSubscription) return;
 
   const { data } = client.auth.onAuthStateChange((_event, session) => {
     updateMemberNavigation(session);
+    // Defer the RPC until Supabase has completed its auth callback.
+    window.setTimeout(() => updateAffiliateNavigation(session, client), 0);
   });
   memberNavigationSubscription = data?.subscription || null;
+
+  window.addEventListener("focus", async () => {
+    const { data: sessionData, error } = await client.auth.getSession();
+    if (error) {
+      console.warn("Status akun affiliate belum dapat diperbarui:", error.message);
+      return;
+    }
+    updateMemberNavigation(sessionData?.session);
+    updateAffiliateNavigation(sessionData?.session, client);
+  });
 }
 
 const spotlightSettingColumns = "homepage_launch_active, homepage_launch_title, homepage_launch_message, homepage_launch_image_url, homepage_launch_at, homepage_promo_active, homepage_promo_badge, homepage_promo_title, homepage_promo_description, homepage_promo_image_url, homepage_promo_cta_label, homepage_promo_cta_url, homepage_promo_starts_at, homepage_promo_ends_at, campaign_promo_active, campaign_promo_discount_percent, campaign_promo_starts_at, campaign_promo_ends_at";
@@ -208,7 +302,7 @@ function renderProducts(searchTerm = "") {
     ? filtered.map((item) => {
       const firstImage = safeImageUrl(item.varianWarna[0]?.foto);
       return `<article class="produk-card motion-reveal">
-        <div class="produk-img"><img src="${escapeHtml(firstImage)}" alt="${escapeHtml(item.nama)}" loading="lazy"></div>
+        <div class="produk-img"><img src="${escapeHtml(firstImage)}" alt="${escapeHtml(item.nama)}" loading="lazy"><button class="product-favorite-toggle" type="button" data-favorite-toggle data-product-id="${escapeHtml(item.id)}" data-product-name="${escapeHtml(item.nama)}" aria-label="Simpan ${escapeHtml(item.nama)} ke favorit" aria-pressed="false">♡</button></div>
         <div class="produk-info">
           <h3 class="produk-nama">${escapeHtml(item.nama)}</h3>
           <p class="produk-harga">${formatRupiah(item.harga)}</p>
@@ -218,6 +312,7 @@ function renderProducts(searchTerm = "") {
     }).join("")
     : '<p class="produk-empty">Belum ada produk aktif di katalog. Silakan cek kembali nanti.</p>';
   observeMotionElements(grid);
+  window.UrbannFavorites?.render(grid);
 }
 
 function renderProductCategoryFilters() {
@@ -249,7 +344,7 @@ function renderNavbarCategories() {
 function renderSpotlightProductCard(item, badge) {
   const image = safeImageUrl(item.varianWarna[0]?.foto);
   return `<article class="produk-card motion-reveal">
-    <div class="produk-img"><span class="spotlight-product-badge">${escapeHtml(badge)}</span><img src="${escapeHtml(image)}" alt="${escapeHtml(item.nama)}" loading="lazy"></div>
+    <div class="produk-img"><span class="spotlight-product-badge">${escapeHtml(badge)}</span><img src="${escapeHtml(image)}" alt="${escapeHtml(item.nama)}" loading="lazy"><button class="product-favorite-toggle" type="button" data-favorite-toggle data-product-id="${escapeHtml(item.id)}" data-product-name="${escapeHtml(item.nama)}" aria-label="Simpan ${escapeHtml(item.nama)} ke favorit" aria-pressed="false">♡</button></div>
     <div class="produk-info">
       <h3 class="produk-nama">${escapeHtml(item.nama)}</h3>
       <p class="produk-harga">${formatRupiah(item.harga)}</p>
@@ -337,6 +432,26 @@ function renderSpotlight() {
       ? bestsellers.map((item) => renderSpotlightProductCard(item, "Terlaris")).join("")
       : '<p class="produk-empty">Pilihan terlaris akan muncul setelah ada pesanan yang berhasil dibayar.</p>';
     observeMotionElements(products);
+    window.UrbannFavorites?.render(products);
+    return;
+  }
+
+  if (activeSpotlight === "favorites") {
+    launch.hidden = true;
+    description.textContent = "Produk yang paling banyak disimpan oleh member Urbann Attier.";
+    if (favoriteProductsLoadFailed) {
+      products.innerHTML = '<p class="produk-empty">Pilihan produk terfavorit akan segera hadir.</p>';
+    } else {
+      const favorites = favoriteProductIds
+        .map((id) => produk.find((item) => Number(item.id) === Number(id)))
+        .filter(Boolean)
+        .slice(0, 3);
+      products.innerHTML = favorites.length
+        ? favorites.map((item) => renderSpotlightProductCard(item, "Favorit member")).join("")
+        : '<p class="produk-empty">Produk terfavorit akan tampil seiring pelanggan menyimpan produk.</p>';
+    }
+    observeMotionElements(products);
+    window.UrbannFavorites?.render(products);
     return;
   }
 
@@ -366,6 +481,7 @@ function renderSpotlight() {
     ? newest.map((item) => renderSpotlightProductCard(item, "Baru")).join("")
     : '<p class="produk-empty">Produk baru akan tampil di sini setelah ditambahkan ke katalog.</p>';
   observeMotionElements(products);
+  window.UrbannFavorites?.render(products);
 }
 
 async function loadBestsellerProductIds() {
@@ -374,6 +490,15 @@ async function loadBestsellerProductIds() {
   bestsellerLoadFailed = Boolean(error);
   bestsellerProductIds = error ? [] : (data || []).map((row) => row.product_id);
   if (error) console.warn("Pilihan produk terlaris belum tersedia:", error.message);
+  renderSpotlight();
+}
+
+async function loadFavoriteProductIds() {
+  if (!publicSupabaseClient) return;
+  const { data, error } = await publicSupabaseClient.rpc("storefront_favorite_product_ids", { p_limit: 3 });
+  favoriteProductsLoadFailed = Boolean(error);
+  favoriteProductIds = error ? [] : (data || []).map((row) => row.product_id);
+  if (error) console.warn("Pilihan produk terfavorit belum tersedia:", error.message);
   renderSpotlight();
 }
 
@@ -479,6 +604,7 @@ function scheduleCatalogRefresh() {
       window.urbannProducts = produk;
       renderProducts(productSearchInput?.value || "");
       await loadBestsellerProductIds();
+      await loadFavoriteProductIds();
       await loadHomepageSpotlightSettings();
       renderSpotlight();
       window.dispatchEvent(new CustomEvent("urbann:catalog-updated", { detail: produk }));
@@ -509,6 +635,7 @@ window.URBANN_PRODUCTS_READY = loadCatalog().then((loadedProducts) => {
   renderProducts(productSearchInput?.value || "");
   renderSpotlight();
   loadBestsellerProductIds();
+  loadFavoriteProductIds();
   loadHomepageSpotlightSettings();
   subscribeToCatalogChanges();
   return produk;
@@ -575,4 +702,5 @@ document.querySelectorAll("[data-spotlight-tab]").forEach((button) => {
 
 window.setInterval(() => {
   if (activeSpotlight === "promo" || activeSpotlight === "new") renderSpotlight();
+  if (activeSpotlight === "favorites") loadFavoriteProductIds();
 }, 30000);
