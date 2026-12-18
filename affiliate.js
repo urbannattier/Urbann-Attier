@@ -178,7 +178,7 @@ $affiliate("#authResend").addEventListener("click", async () => {
       options: { emailRedirectTo: new URL("affiliate.html", location.href).href },
     });
     if (error) throw error;
-    affiliateAuthStatus("Permintaan kirim ulang berhasil diproses. Periksa Inbox dan Spam. Jika email tetap tidak datang, admin perlu memeriksa log email Supabase Auth.", false, true);
+    affiliateAuthStatus("Supabase menerima permintaan kirim ulang, tetapi ini belum memastikan email sampai. Periksa Inbox dan Spam. Jika belum masuk, pengiriman email Supabase Auth perlu diperiksa.", false, true);
   } catch (error) {
     affiliateAuthStatus(error.message || "Email verifikasi ulang belum dapat diminta.", true, true);
   } finally { button.disabled = false; }

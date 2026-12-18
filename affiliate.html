@@ -57,7 +57,7 @@
         <form id="authForm" class="affiliate-form">
           <label id="nameField" hidden>Nama lengkap<input id="authApplicantName" maxlength="160" autocomplete="name" /></label>
           <label>Email<input id="authEmail" type="email" autocomplete="email" required /></label>
-          <label id="phoneField" hidden>Nomor WhatsApp<input id="authApplicantPhone" maxlength="32" type="tel" inputmode="tel" pattern="[+]?[0-9\s().-]{8,32}" title="Masukkan nomor WhatsApp yang valid, bukan alamat email." autocomplete="tel" /></label>
+          <label id="phoneField" hidden>Nomor WhatsApp<input id="authApplicantPhone" maxlength="16" type="tel" inputmode="tel" pattern="\+?[0-9]{8,15}" title="Masukkan 8–15 digit nomor WhatsApp, boleh diawali tanda +." autocomplete="tel" /></label>
           <label>Kata sandi<input id="authPassword" type="password" minlength="8" autocomplete="current-password" required /></label>
           <div id="registrationConsentWrap" class="registration-consent" hidden>
             <label class="affiliate-check"><input id="termsConsent" type="checkbox" /> <span>Saya telah membaca dan menyetujui <a href="#affiliateTerms">Syarat dan Ketentuan Affiliate</a>.</span></label>
