@@ -2041,14 +2041,7 @@ async function saveProduct(event) {
     const variantByName = new Map(savedVariants.map((row) => [row.color_name.toLocaleLowerCase("id-ID"), row]));
     const sizeByName = new Map(savedSizes.map((row) => [row.size_name.toLocaleLowerCase("id-ID"), row]));
 
-    const desiredImages = imageRows.filter((row) => row.image).map((row, index) => {
-      const variant = variantByName.get(row.color.toLocaleLowerCase("id-ID"));
-      if (!variant) throw new Error(`Warna “${row.color}” tidak ditemukan pada baris foto ${row.line}.`);
-      return {
-        product_id: productId, variant_id: variant.id,
-        image_path: row.image, alt_text: row.alt || null, sort_order: index,
-      };
-    });
+    const uploadedImagesByColor = new Map(colors.map((color) => [color.toLocaleLowerCase("id-ID"), []]));
     for (const [color, files] of state.imageFiles.entries()) {
       const variant = variantByName.get(color.toLocaleLowerCase("id-ID"));
       if (!variant) throw new Error(`Warna “${color}” perlu disimpan terlebih dahulu sebelum fotonya diunggah.`);
@@ -2063,12 +2056,29 @@ async function saveProduct(event) {
         if (error) throw error;
         uploadedPaths.push(path);
         const { data: publicUrl } = supabaseClient.storage.from("product-images").getPublicUrl(path);
-        desiredImages.push({
+        uploadedImagesByColor.get(color.toLocaleLowerCase("id-ID")).push({
           product_id: productId, variant_id: variant.id,
-          image_path: publicUrl.publicUrl, alt_text: `${name} warna ${color}`, sort_order: desiredImages.length,
+          image_path: publicUrl.publicUrl, alt_text: `${name} warna ${color}`,
         });
       }
     }
+
+    const desiredImages = [];
+    colors.forEach((color) => {
+      const colorKey = color.toLocaleLowerCase("id-ID");
+      const variant = variantByName.get(colorKey);
+      const previousRows = imageRows.filter((row) => row.image && row.color.toLocaleLowerCase("id-ID") === colorKey);
+      previousRows.forEach((row) => {
+        if (!variant) throw new Error(`Warna “${row.color}” tidak ditemukan pada baris foto ${row.line}.`);
+      });
+      // Newly uploaded photos lead the gallery for their color and become the main photo.
+      desiredImages.push(...(uploadedImagesByColor.get(colorKey) || []));
+      desiredImages.push(...previousRows.map((row) => ({
+        product_id: productId, variant_id: variant.id,
+        image_path: row.image, alt_text: row.alt || null,
+      })));
+    });
+    desiredImages.forEach((image, index) => { image.sort_order = index; });
     if (desiredImages.length) {
       const { data, error } = await supabaseClient.from("product_images").insert(desiredImages).select("id");
       if (error) throw error;
