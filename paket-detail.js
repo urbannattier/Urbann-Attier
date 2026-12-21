@@ -256,14 +256,40 @@ function renderDetail() {
   }
 
   if (!window.urbannStaticProductViewTracked && !trackedProductViews.has(produkAktif.id)) {
-    const item = UrbannCart.analyticsItem(produkAktif, { mode: "ecer", quantity: 1 });
-    if (item) {
-      window.urbannTrack?.("view_item", {
+    const productId = String(produkAktif.sku || produkAktif.id);
+    const item = {
+      item_id: productId,
+      item_name: produkAktif.nama,
+      ...(produkAktif.kategori ? { item_category: produkAktif.kategori } : {}),
+      quantity: 1,
+      ...(Number.isFinite(Number(produkAktif.harga)) && produkAktif.harga != null
+        ? { price: Number(produkAktif.harga) }
+        : {}),
+    };
+    const eventParameters = {
+      currency: "IDR",
+      ...(Number.isFinite(Number(produkAktif.harga)) && produkAktif.harga != null
+        ? { value: Number(produkAktif.harga) }
+        : {}),
+      items: [item],
+    };
+
+    // Mark before dispatch so catalog refreshes cannot send duplicate views.
+    trackedProductViews.add(produkAktif.id);
+    if (typeof window.urbannTrack === "function") {
+      window.urbannTrack("view_item", eventParameters);
+    } else if (typeof window.fbq === "function") {
+      // Fallback: keep Meta ViewContent working even if the GA4 helper is unavailable.
+      window.fbq("track", "ViewContent", {
+        content_type: "product",
+        content_ids: [productId],
+        content_name: produkAktif.nama,
+        contents: [{ id: productId, quantity: 1 }],
         currency: "IDR",
-        value: item.price,
-        items: [item],
+        ...(Number.isFinite(Number(produkAktif.harga)) && produkAktif.harga != null
+          ? { value: Number(produkAktif.harga) }
+          : {}),
       });
-      trackedProductViews.add(produkAktif.id);
     }
   }
 
