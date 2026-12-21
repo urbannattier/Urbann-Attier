@@ -18,8 +18,18 @@
   script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`;
   document.head.append(script);
 
+  const metaEventMap = { view_item: 'ViewContent', add_to_cart: 'AddToCart', begin_checkout: 'InitiateCheckout' };
+  const trackMetaEvent = (eventName, parameters) => {
+    const metaName = metaEventMap[eventName];
+    if (!metaName || typeof window.fbq !== 'function') return;
+    const items = Array.isArray(parameters.items) ? parameters.items : [];
+    const contents = items.map((item) => ({ id: String(item.item_id ?? item.id ?? item.item_name ?? ''), quantity: Math.max(1, Number(item.quantity) || 1), item_price: Number(item.price) || 0 })).filter((item) => item.id);
+    const value = Number(parameters.value);
+    window.fbq('track', metaName, { ...(Number.isFinite(value) ? { value } : {}), currency: parameters.currency || 'IDR', ...(contents.length ? { content_type: 'product', content_ids: contents.map((item) => item.id), contents, num_items: contents.reduce((sum, item) => sum + item.quantity, 0), ...(items.length === 1 && items[0].item_name ? { content_name: items[0].item_name } : {}) } : {}) });
+  };
   window.urbannTrack = (eventName, parameters = {}) => {
     if (typeof eventName !== "string" || !/^[a-z][a-z0-9_]{0,39}$/.test(eventName)) return Promise.resolve(false);
+    trackMetaEvent(eventName, parameters);
     return new Promise((resolve) => {
       let settled = false;
       const finish = (sent) => {

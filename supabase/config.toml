@@ -27,3 +27,6 @@ verify_jwt = false
 
 [functions.admin-notifications-email]
 verify_jwt = false
+
+[functions.meta-purchase]
+verify_jwt = false
