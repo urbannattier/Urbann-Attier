@@ -4,7 +4,7 @@ async function hash(v:string) { const d=await crypto.subtle.digest("SHA-256",new
 function phone(v:unknown) { let p=String(v??"").replace(/\D/g,""); if(p.startsWith("0"))p="62"+p.slice(1); else if(p.startsWith("8"))p="62"+p; return p||null; }
 export default { fetch: withSupabase({auth:"secret"},async(req,ctx)=>{
  if(req.method!=="POST")return reply({error:"Method not allowed"},405);
- const pixel=Deno.env.get("META_PIXEL_ID"), token=Deno.env.get("META_CAPI_ACCESS_TOKEN"), version=Deno.env.get("META_GRAPH_API_VERSION");
+ const pixel=Deno.env.get("META_PIXEL_ID"), token=Deno.env.get("META_CAPI_ACCESS_TOKEN"), version=Deno.env.get("META_GRAPH_API_VERSION") || "v27.0";
  if(!pixel||!token||!version||!/^v\d+\.\d+$/.test(version))return reply({error:"Meta CAPI secrets belum lengkap"},500);
  const db=ctx.supabaseAdmin; let id="";
  try {
@@ -22,7 +22,8 @@ export default { fetch: withSupabase({auth:"secret"},async(req,ctx)=>{
   const ud:any={}; const em=String(o.customer_email??"").trim().toLowerCase(); if(em)ud.em=[await hash(em)];
   const ph=phone(o.customer_phone); if(ph)ud.ph=[await hash(ph)];
   const names=String(o.customer_name??"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/); if(names[0])ud.fn=[await hash(names[0])]; if(names.length>1)ud.ln=[await hash(names.slice(1).join(" "))];
-  const event={event_name:"Purchase",event_time:Math.floor(new Date(o.paid_at??o.created_at).getTime()/1000),event_id:id,action_source:"website",user_data:ud,custom_data:{currency:"IDR",value:Number(o.total_amount),order_id:String(o.order_number),content_type:"product",content_ids:contents.map(x=>x.id),contents,num_items:contents.reduce((n,x)=>n+x.quantity,0)}};
+  const eventTime=Math.floor(new Date(o.paid_at??o.created_at).getTime()/1000); if(!Number.isSafeInteger(eventTime)||eventTime<=0)throw new Error("Invalid order event time");
+  const event={event_name:"Purchase",event_time:eventTime,event_id:id,action_source:"website",user_data:ud,custom_data:{currency:"IDR",value:Number(o.total_amount),order_id:String(o.order_number),content_type:"product",content_ids:contents.map(x=>x.id),contents,num_items:contents.reduce((n,x)=>n+x.quantity,0)}};
   const res=await fetch("https://graph.facebook.com/"+version+"/"+pixel+"/events?access_token="+encodeURIComponent(token),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({data:[event]})});
   const result=await res.json().catch(()=>({})); if(!res.ok||result?.error)throw new Error("Meta API error HTTP "+res.status+": "+String(result?.error?.message??""));
   const {error:fe}=await db.rpc("finish_meta_purchase_event",{p_event_id:id,p_success:true,p_error:null});if(fe)throw fe;
