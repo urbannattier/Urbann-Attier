@@ -36,7 +36,7 @@ async function getCatalog() {
     is_active: "eq.true",
     order: "sort_order.asc,name.asc",
   });
-  if (!products.length) throw new Error("Tidak ada produk aktif. File sitemap dan halaman lama tidak diubah.");
+  if (!products.length) return [];
   if (products.some((product) => !slugIsSafe(product.slug))) {
     throw new Error("Ada slug produk yang tidak aman untuk alamat halaman. Periksa slug di dashboard admin.");
   }
@@ -177,6 +177,10 @@ function sitemapXml(products) {
 
 async function main() {
   const products = await getCatalog();
+  if (!products.length) {
+    console.log("Tidak ada produk aktif; halaman produk dan sitemap yang ada dibiarkan.");
+    return;
+  }
   await mkdir(OUTPUT_DIR, { recursive: true });
 
   let previousSlugs = [];
