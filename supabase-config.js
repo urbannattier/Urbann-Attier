@@ -1,8 +1,8 @@
 // Isi dengan Project URL dan Publishable key project `urbann attier store`.
 // Publishable key memang digunakan di browser; jangan pernah menaruh secret/service_role key di sini.
 window.URBANN_SUPABASE_CONFIG = {
-  url: "https://gezqgavjxonrpovcbdhe.supabase.co",
-  publishableKey: "sb_publishable_q2s7RbPJr4fnb6V0WyyQvA_9E-cMOXR",
+  url: "https://fowwhvpesyeotbeheuqn.supabase.co",
+  publishableKey: "sb_publishable_0BsKLjqq4rktcsVpJJ5u4A_EMohQNNv",
 };
 if (window.location.pathname.endsWith("affiliate.html") && window.supabase?.createClient && !window.urbannSupabaseClient) {
   window.urbannSupabaseClient = window.supabase.createClient(
